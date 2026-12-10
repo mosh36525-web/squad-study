@@ -532,21 +532,21 @@ export function Dashboard({ data }: { data: DashboardData }) {
                     <button
                       type="button"
                       onClick={handleUseAnswerInSummary}
-                      className="rounded-lg bg-amber-300/10 hover:bg-amber-300/20 border border-amber-300/30 px-2 py-0.5 text-[10px] font-bold text-amber-200 transition-colors"
+                      className="rounded-lg bg-amber-300/10 hover:bg-amber-300/20 border border-amber-300/30 px-2.5 py-1 text-[10px] font-bold text-amber-200 transition-colors min-h-[28px]"
                     >
                       {addedToSummary ? 'أُضيف للملخص ✓' : 'إضافة للملخص'}
                     </button>
                     <button
                       type="button"
                       onClick={handleCopyAnswer}
-                      className="rounded-lg bg-white/5 hover:bg-white/10 border border-white/15 px-2 py-0.5 text-[10px] font-bold text-slate-100 transition-colors"
+                      className="rounded-lg bg-white/5 hover:bg-white/10 border border-white/15 px-2.5 py-1 text-[10px] font-bold text-slate-100 transition-colors min-h-[28px]"
                     >
                       {copiedAnswer ? 'تم النسخ ✓' : 'نسخ'}
                     </button>
                     <button
                       type="button"
                       onClick={() => setAnswer('')}
-                      className="rounded-lg bg-white/5 hover:bg-rose-500/15 border border-white/10 hover:border-rose-400/30 px-2 py-0.5 text-[10px] font-bold text-slate-300 hover:text-rose-200 transition-colors"
+                      className="rounded-lg bg-white/5 hover:bg-rose-500/15 border border-white/10 hover:border-rose-400/30 px-2.5 py-1 text-[10px] font-bold text-slate-300 hover:text-rose-200 transition-colors min-h-[28px]"
                     >
                       مسح
                     </button>
