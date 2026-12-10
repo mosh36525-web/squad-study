@@ -222,7 +222,18 @@ export function Dashboard({ data }: { data: DashboardData }) {
       </div>
       {/* الصف الرئيسي: غرفتك الدراسية + مساعد AI */}
       <div className="grid grid-cols-1 lg:grid-cols-[1.55fr_1fr] gap-3 min-w-0 items-stretch">
-        <Panel className="flex flex-col justify-between relative overflow-hidden">
+        <Panel className="flex flex-col justify-between relative overflow-hidden border-amber-300/20">
+          <div className="pointer-events-none absolute inset-0 z-0">
+            <img
+              src="/images/study-room-art.png"
+              alt=""
+              className="h-full w-full object-cover object-left opacity-40"
+              onError={(e) => {
+                (e.currentTarget as HTMLImageElement).style.display = 'none';
+              }}
+            />
+            <div className="absolute inset-0 bg-gradient-to-l from-[#091523]/90 via-[#091523]/72 to-[#091523]/38" />
+          </div>
           <div>
             <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
               <div className="flex items-center gap-2 min-w-0">
