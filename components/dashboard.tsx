@@ -238,7 +238,7 @@ export function Dashboard({ data }: { data: DashboardData }) {
             <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
               <div className="flex items-center gap-2 min-w-0">
                 <span className="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_10px_#34d399] shrink-0" />
-                <b className="text-sm whitespace-nowrap">غرفتك الدراسية</b>
+                <b className="relative z-10 text-sm text-white font-extrabold whitespace-nowrap drop-shadow">غرفتك الدراسية</b>
               </div>
               <div className="flex rounded-full bg-black/35 p-1 text-[10px] shrink-0 border border-white/10">
                 <button
@@ -282,7 +282,7 @@ export function Dashboard({ data }: { data: DashboardData }) {
                       key={n}
                       type="button"
                       onClick={() => setSeconds((s) => Math.max(0, s + n * 60))}
-                      className="rounded-xl bg-[#0b1827]/90 border border-white/10 py-2 hover:border-amber-300/45 transition-colors"
+                      className="relative z-10 rounded-xl bg-[#071320] border border-white/20 py-2.5 text-white hover:border-amber-300/60 hover:bg-[#0c1d30] transition-colors shadow-sm"
                     >
                       <b className="text-xs tabular-nums text-slate-100">+{n}</b>
                       <div className="text-[10px] muted">دقائق</div>
@@ -320,12 +320,12 @@ export function Dashboard({ data }: { data: DashboardData }) {
                   </button>
                 </div>
                 <div className="grid grid-cols-3 gap-2">
-                  <label className="rounded-xl bg-[#0b1827]/90 border border-white/10 p-2 min-w-0">
+                  <label className="relative z-10 rounded-xl bg-[#071320] border border-white/20 p-2.5 min-w-0 text-white shadow-sm">
                     <div className="text-[9px] muted">المادة</div>
                     <select
                       value={subject}
                       onChange={(e) => setSubject(e.target.value)}
-                      className="w-full bg-transparent text-[11px] mt-0.5 outline-none font-semibold"
+                      className="w-full bg-[#071320] text-white text-[11px] mt-0.5 outline-none font-bold"
                     >
                       <option className="bg-slate-900">الرياضيات</option>
                       <option className="bg-slate-900">الفيزياء</option>
@@ -335,7 +335,7 @@ export function Dashboard({ data }: { data: DashboardData }) {
                       <option className="bg-slate-900">أخرى</option>
                     </select>
                   </label>
-                  <div className="rounded-xl bg-[#0b1827]/90 border border-white/10 p-2 min-w-0">
+                  <div className="relative z-10 rounded-xl bg-[#071320] border border-white/20 p-2.5 min-w-0 text-white shadow-sm">
                     <div className="text-[9px] muted">الحالة</div>
                     <div className="text-[11px] mt-0.5 flex gap-1.5 items-center min-w-0">
                       <span
@@ -346,13 +346,13 @@ export function Dashboard({ data }: { data: DashboardData }) {
                       <span className="truncate font-semibold">أذاكر بتركيز</span>
                     </div>
                   </div>
-                  <label className="rounded-xl bg-[#0b1827]/90 border border-white/10 p-2 min-w-0">
+                  <label className="relative z-10 rounded-xl bg-[#071320] border border-white/20 p-2.5 min-w-0 text-white shadow-sm">
                     <div className="text-[9px] muted">الملخص</div>
                     <input
                       value={summaryNote}
                       onChange={(e) => setSummaryNote(e.target.value)}
                       placeholder="اختياري"
-                      className="w-full bg-transparent text-[11px] mt-0.5 outline-none"
+                      className="w-full bg-[#071320] text-white placeholder:text-slate-400 text-[11px] mt-0.5 outline-none font-medium"
                     />
                   </label>
                 </div>
