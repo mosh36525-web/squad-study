@@ -219,6 +219,11 @@ export function Topbar() {
           <ChevronDown size={14} className="text-slate-400 shrink-0" />
         </Link>
       </div>
+      <div className="mobile-stat-strip sm:hidden" dir="rtl">
+        <div><Star size={13} className="text-amber-300" /><b>{xp.toLocaleString('ar')} XP</b></div>
+        <div><Flame size={13} className="text-orange-400" /><b>{streak} يوم متواصل</b></div>
+        <div><Users size={13} className="text-teal-300" /><b>{members} عضو</b></div>
+      </div>
     </header>
   );
 }

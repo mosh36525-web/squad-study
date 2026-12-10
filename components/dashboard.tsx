@@ -182,11 +182,11 @@ export function Dashboard({ data }: { data: DashboardData }) {
   const topSubject = data.tasks[0]?.subject || subject;
   const topLeaders = data.leaderboard.slice(0, 3);
   return (
-    <div dir="rtl" className="space-y-3 min-w-0">
+    <div dir="rtl" className="space-y-3 min-w-0 dashboard-layout">
       {/* شريط العبارة التحفيزية وهدف اليوم */}
-      <div className="scene-banner rounded-[18px] border border-white/10 px-4 py-2.5 md:px-6 flex flex-col sm:flex-row items-center justify-between gap-3 relative overflow-hidden">
+      <div className="scene-banner mobile-motto rounded-[18px] border border-white/10 px-4 py-2.5 md:px-6 flex flex-col sm:flex-row items-center justify-between gap-3 relative overflow-hidden">
         <div className="absolute inset-0 grid-glow opacity-40 pointer-events-none" />
-        <div className="relative flex items-center gap-2 min-w-0">
+        <div className="relative flex items-center gap-2 min-w-0 mobile-motto-goal">
           <div
             className="w-11 h-11 rounded-full p-[3px] shrink-0"
             style={{
@@ -204,7 +204,7 @@ export function Dashboard({ data }: { data: DashboardData }) {
             </div>
           </div>
         </div>
-        <div className="relative flex items-center gap-2 min-w-0 text-center bg-gradient-to-l from-amber-300/12 via-teal-400/10 to-slate-900/70 border border-amber-300/20 shadow-[0_0_24px_rgba(56,232,214,0.08)]">
+        <div className="relative flex items-center gap-2 min-w-0 text-center bg-gradient-to-l mobile-motto-text from-amber-300/12 via-teal-400/10 to-slate-900/70 border border-amber-300/20 shadow-[0_0_24px_rgba(56,232,214,0.08)]">
           <img
             src="/images/motto-banner-bg.png"
             alt=""
@@ -221,7 +221,7 @@ export function Dashboard({ data }: { data: DashboardData }) {
         <div className="hidden sm:block w-24 shrink-0" />
       </div>
       {/* الصف الرئيسي: غرفتك الدراسية + مساعد AI */}
-      <div className="grid grid-cols-1 lg:grid-cols-[1.55fr_1fr] gap-3 min-w-0 items-stretch">
+      <div className="grid grid-cols-1 lg:grid-cols-[1.55fr_1fr] gap-3 min-w-0 items-stretch dashboard-main-grid">
         <Panel className="flex flex-col justify-between relative overflow-hidden border-amber-300/20">
           <div className="pointer-events-none absolute inset-0 z-0">
             <img
@@ -293,7 +293,7 @@ export function Dashboard({ data }: { data: DashboardData }) {
                   <button
                     type="button"
                     onClick={() => setRunning(!running)}
-                    className="flex-1 rounded-xl gold-button py-2.5 flex items-center justify-center gap-2 text-xs font-extrabold whitespace-nowrap"
+                    className="relative z-10 flex-1 rounded-xl py-2.5 px-4 flex items-center justify-center gap-2 text-xs font-extrabold whitespace-nowrap bg-gradient-to-r from-[#f7d58b] via-[#e8b45a] to-[#cfa047] text-slate-950 border border-amber-200/80 shadow-[0_6px_22px_rgba(232,180,90,0.35)] hover:brightness-105 transition-all"
                   >
                     {running ? <Pause size={14} className="shrink-0" /> : <Play size={14} className="shrink-0" />}
                     <span>{running ? 'إيقاف مؤقت' : 'ابدأ التركيز'}</span>
@@ -488,7 +488,7 @@ export function Dashboard({ data }: { data: DashboardData }) {
         </Panel>
       </div>
       {/* الصف السفلي: لوحة الترتيب + أسئلة الشلة (SOS) + المخطط الدراسي + تحليلاتك */}
-      <div className="relative grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 min-w-0 mt-1 items-stretch rounded-2xl overflow-hidden">
+      <div className="relative grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 min-w-0 mt-1 items-stretch rounded-2xl overflow-hidden dashboard-bottom-grid">
           <div className="pointer-events-none absolute inset-0 z-0">
             <img
               src="/images/bottom-row-bg.png"
