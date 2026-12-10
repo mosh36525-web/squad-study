@@ -688,7 +688,7 @@ export function Dashboard({ data }: { data: DashboardData }) {
             </div>
             <div className="grid grid-cols-7 gap-1 text-center">
               {WEEK_DAYS.map((d) => (
-                <div key={d.day} className="rounded-lg bg-[#071320]/85 border border-white/10 py-1 px-0.5">
+                <div key={d.day} className="rounded-lg bg-[#071320]/85 hover:bg-[#0d1f33] border border-white/10 hover:border-amber-300/35 py-1 px-0.5 transition-colors tabular-nums">
                   <div className="text-[9px] muted truncate">{d.day}</div>
                   <div
                     className={`w-5 h-5 rounded-full mx-auto mt-1 grid place-items-center text-[10px] font-bold tabular-nums ${
@@ -719,11 +719,11 @@ export function Dashboard({ data }: { data: DashboardData }) {
               <BarChart3 size={14} className="text-amber-300 shrink-0" />
               <span>تحليلاتك</span>
             </b>
-            <span className="text-[10px] muted whitespace-nowrap">هذا الأسبوع</span>
+            <Link href="/planner" prefetch={true} className="text-[10px] text-amber-200/90 hover:text-amber-200 whitespace-nowrap transition-colors">هذا الأسبوع ←</Link>
           </div>
           <div className="flex items-center gap-3">
             <div
-              className="w-14 h-14 rounded-full p-[4px] shrink-0"
+              className="w-14 h-14 rounded-full p-[4px] shrink-0 shadow-[0_0_20px_rgba(56,232,214,0.18)]"
               style={{
                 background: 'conic-gradient(#38e8d6 0 85%,#1e3345 85% 100%)',
               }}
