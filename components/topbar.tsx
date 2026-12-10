@@ -213,9 +213,7 @@ export function Topbar() {
         </div>
 
         <Link href="/settings" prefetch={true} className="flex items-center gap-1.5 shrink-0 whitespace-nowrap">
-          <div className="w-9 h-9 rounded-full bg-gradient-to-br from-amber-100 to-orange-500 text-slate-900 font-bold grid place-items-center shrink-0">
-            {name}
-          </div>
+          <div className="relative overflow-hidden w-9 h-9 rounded-full bg-gradient-to-br from-amber-100 to-orange-500 text-slate-900 font-bold grid place-items-center shrink-0"><span className="pointer-events-none">{name}</span><img src="/images/Student%20avatar%2004.png" alt="صورة الحساب" className="absolute inset-0 w-full h-full object-cover" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }} /></div>
           <ChevronDown size={14} className="text-slate-400 shrink-0" />
         </Link>
       </div>
