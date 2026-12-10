@@ -226,6 +226,14 @@ export function Dashboard({ data }: { data: DashboardData }) {
         </div>
 
         <div className="relative flex items-center gap-2 min-w-0 text-center bg-gradient-to-l from-amber-300/12 via-teal-400/10 to-slate-900/70 border border-amber-300/20 shadow-[0_0_24px_rgba(56,232,214,0.08)]">
+          <img
+            src="/images/motto-banner-bg.png"
+            alt=""
+            className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-45"
+            onError={(e) => {
+              (e.currentTarget as HTMLImageElement).style.display = 'none';
+            }}
+          />
           <Sparkles size={16} className="text-amber-300 shrink-0" />
           <span className="font-bold text-xs md:text-sm text-slate-100 truncate">
             &ldquo;كل دقيقة مذاكرة .. تقربك من أهدافك&rdquo;
