@@ -331,7 +331,7 @@ export function Dashboard({ data }: { data: DashboardData }) {
                       className="relative z-10 rounded-xl bg-[#071320] border border-white/20 py-2.5 text-white hover:border-amber-300/60 hover:bg-[#0c1d30] transition-colors shadow-sm"
                     >
                       <b className="text-xs tabular-nums text-slate-100">+{n}</b>
-                      <div className="text-[10px] muted">دقائق</div>
+                      <div className="text-[10px] muted whitespace-nowrap tracking-tight">دقائق</div>
                     </button>
                   ))}
                 </div>
