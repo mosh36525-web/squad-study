@@ -66,6 +66,21 @@ export function Dashboard({ data }: { data: DashboardData }) {
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState('');
   const [showGoalBanner, setShowGoalBanner] = useState(true);
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem('squad_show_goal_banner');
+      if (saved === '0' || saved === '1') {
+        setShowGoalBanner(saved === '1');
+      }
+    } catch {}
+  }, []);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem('squad_show_goal_banner', showGoalBanner ? '1' : '0');
+    } catch {}
+  }, [showGoalBanner]);
   const [copiedAnswer, setCopiedAnswer] = useState(false);
 
   useEffect(() => {
