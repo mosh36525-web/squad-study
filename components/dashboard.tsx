@@ -420,8 +420,12 @@ export function Dashboard({ data }: { data: DashboardData }) {
 
             <div className="rounded-2xl bg-[#0e1d2f] border border-white/10 p-2.5 relative overflow-hidden">
               <div className="flex gap-2.5 items-center min-w-0">
-                <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-cyan-200 to-blue-700 grid place-items-center text-slate-950 shadow-lg shrink-0">
-                  <Bot size={20} />
+                <div className="w-11 h-11 rounded-2xl bg-[#091523] border border-amber-300/25 overflow-hidden grid place-items-center shadow-lg shrink-0">
+                  <img
+                    src="/images/ai-study-bot.png"
+                    alt="مساعد AI"
+                    className="w-full h-full object-contain"
+                  />
                 </div>
                 <div className="min-w-0">
                   <b className="text-xs">مرحباً بك يا صديقي! ✨</b>
