@@ -1,27 +1,65 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { Bell, Search, Flame, Star, ChevronDown, Users } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import {
+  Bell,
+  Search,
+  Flame,
+  Star,
+  ChevronDown,
+  Users,
+  ArrowUpLeft,
+  X,
+} from 'lucide-react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 
+type QuickResult = {
+  id: string;
+  title: string;
+  subtitle: string;
+  href: string;
+  badge: string;
+};
+
+const QUICK_ROUTES: QuickResult[] = [
+  { id: 'r-home', title: 'الرئيسية', subtitle: 'لوحة التحكم والمؤقت السريع', href: '/', badge: 'صفحة' },
+  { id: 'r-room', title: 'غرفة المذاكرة', subtitle: 'مؤقت التركيز والاستراحة وحفظ النقاط', href: '/study-room', badge: 'صفحة' },
+  { id: 'r-planner', title: 'المخطط الدراسي', subtitle: 'إدارة المهام والمواعيد والخطة الذكية', href: '/planner', badge: 'صفحة' },
+  { id: 'r-groups', title: 'المجتمع الدراسي', subtitle: 'المجموعات الدراسية والنقاش', href: '/groups', badge: 'صفحة' },
+  { id: 'r-board', title: 'لوحة الترتيب', subtitle: 'منافسة النقاط XP والاستمرارية', href: '/leaderboard', badge: 'صفحة' },
+  { id: 'r-settings', title: 'الإعدادات', subtitle: 'بيانات الحساب والملف الشخصي', href: '/settings', badge: 'صفحة' },
+];
+
 export function Topbar() {
+  const router = useRouter();
   const [xp, setXp] = useState(2850);
   const [streak, setStreak] = useState(12);
   const [members, setMembers] = useState(28);
   const [name, setName] = useState('م');
+  const [query, setQuery] = useState('');
+  const [openSearch, setOpenSearch] = useState(false);
+  const [dynamicItems, setDynamicItems] = useState<QuickResult[]>([]);
 
   useEffect(() => {
     const db = createClient();
     if (!db) return;
     let active = true;
+
     (async () => {
-      const { data: { user } } = await db.auth.getUser();
+      const {
+        data: { user },
+      } = await db.auth.getUser();
       if (!user || !active) return;
-      const [{ data: p }, { count }] = await Promise.all([
+
+      const [{ data: p }, { count }, { data: tasksData }, { data: groupsData }] = await Promise.all([
         db.from('profiles').select('full_name,xp,streak').eq('id', user.id).maybeSingle(),
         db.from('group_members').select('*', { count: 'exact', head: true }).eq('user_id', user.id),
+        db.from('tasks').select('id,title,subject').eq('user_id', user.id).limit(20),
+        db.from('study_groups').select('id,name,subject').limit(20),
       ]);
+
       if (!active) return;
       if (p) {
         setXp(p.xp || 0);
@@ -29,20 +67,117 @@ export function Topbar() {
         setName((p.full_name || 'م').trim().slice(0, 1) || 'م');
       }
       if (typeof count === 'number') setMembers(count);
+
+      const items: QuickResult[] = [];
+      for (const t of tasksData || []) {
+        items.push({
+          id: `t-${t.id}`,
+          title: t.title,
+          subtitle: t.subject || 'مهمة دراسية',
+          href: '/planner',
+          badge: 'مهمة',
+        });
+      }
+      for (const g of groupsData || []) {
+        items.push({
+          id: `g-${g.id}`,
+          title: g.name,
+          subtitle: g.subject || 'مجموعة دراسية',
+          href: `/groups/${g.id}`,
+          badge: 'مجموعة',
+        });
+      }
+      setDynamicItems(items);
     })();
+
     return () => {
       active = false;
     };
   }, []);
 
+  const results = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const pool = [...QUICK_ROUTES, ...dynamicItems];
+    if (!q) return QUICK_ROUTES.slice(0, 5);
+    return pool
+      .filter(
+        (item) =>
+          item.title.toLowerCase().includes(q) ||
+          item.subtitle.toLowerCase().includes(q) ||
+          item.badge.toLowerCase().includes(q)
+      )
+      .slice(0, 6);
+  }, [query, dynamicItems]);
+
+  function handleSearchSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (results.length > 0) {
+      setOpenSearch(false);
+      router.push(results[0].href);
+    }
+  }
+
   return (
-    <header className="flex items-center justify-between gap-2 sm:gap-4 py-2 mb-4 min-w-0">
+    <header className="flex items-center justify-between gap-2 sm:gap-4 py-2 mb-4 min-w-0 relative z-30">
       <div className="relative flex-1 min-w-0 max-w-md">
-        <Search className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-500 shrink-0" size={16} />
-        <input
-          placeholder="ابحث عن أي شيء في رحلتك الدراسية..."
-          className="w-full min-w-0 rounded-full bg-[#0b1726]/90 border border-white/10 py-2.5 pr-10 pl-4 text-xs outline-none focus:border-teal-400/50 transition-colors"
-        />
+        <form onSubmit={handleSearchSubmit} className="relative">
+          <Search
+            className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-500 shrink-0"
+            size={16}
+          />
+          <input
+            value={query}
+            onFocus={() => setOpenSearch(true)}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setOpenSearch(true);
+            }}
+            placeholder="ابحث عن صفحة أو مهمة أو مجموعة..."
+            className="w-full min-w-0 rounded-full bg-[#0b1726]/90 border border-white/10 py-2.5 pr-10 pl-9 text-xs outline-none focus:border-teal-400/50 transition-colors"
+          />
+          {query && (
+            <button
+              type="button"
+              aria-label="مسح البحث"
+              onClick={() => {
+                setQuery('');
+                setOpenSearch(false);
+              }}
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200"
+            >
+              <X size={14} />
+            </button>
+          )}
+        </form>
+
+        {openSearch && (
+          <>
+            <div className="fixed inset-0 z-20" onClick={() => setOpenSearch(false)} />
+            <div className="absolute right-0 left-0 mt-2 rounded-2xl bg-[#0b1726] border border-white/10 shadow-2xl p-2 z-30 space-y-1">
+              {results.length === 0 ? (
+                <div className="px-3 py-4 text-center text-xs muted">لا توجد نتائج مطابقة لبحثك.</div>
+              ) : (
+                results.map((item) => (
+                  <Link
+                    key={item.id}
+                    href={item.href}
+                    onClick={() => setOpenSearch(false)}
+                    className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl hover:bg-white/[0.05] transition-colors min-w-0"
+                  >
+                    <div className="min-w-0">
+                      <div className="text-xs font-semibold text-slate-100 truncate">{item.title}</div>
+                      <div className="text-[10px] muted truncate">{item.subtitle}</div>
+                    </div>
+                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-300/10 text-amber-200 whitespace-nowrap shrink-0 inline-flex items-center gap-1">
+                      {item.badge}
+                      <ArrowUpLeft size={11} />
+                    </span>
+                  </Link>
+                ))
+              )}
+            </div>
+          </>
+        )}
       </div>
 
       <div className="flex items-center gap-2.5 sm:gap-4 shrink-0">
