@@ -1,3 +1,4 @@
+import { AnimatedBackground } from '@/components/animated-background';
 import type { Metadata, Viewport } from 'next';
 import { Cairo } from 'next/font/google';
 import './globals.css';
@@ -23,6 +24,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="ar" dir="rtl" className="overflow-x-hidden">
       <body className={`${cairo.variable} overflow-x-hidden antialiased`}>
+        <AnimatedBackground />
         {children}
       </body>
     </html>
