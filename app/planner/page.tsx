@@ -14,6 +14,7 @@ import {
   Sparkles,
   AlertTriangle,
   Filter,
+  ArrowUpDown,
 } from 'lucide-react';
 
 type Task = {
@@ -25,6 +26,7 @@ type Task = {
 };
 
 type StatusFilter = 'all' | 'pending' | 'completed' | 'overdue';
+type SortMode = 'newest' | 'due_soon';
 
 const SUBJECTS = [
   'الرياضيات',
@@ -53,6 +55,21 @@ function isDueToday(task: Task): boolean {
   );
 }
 
+function extractPlanItems(rawText: string): string[] {
+  const lines = rawText
+    .split(/\r?\n/)
+    .map((line) =>
+      line
+        .replace(/^[\s•\-*–—]+/, '')
+        .replace(/^\d+[.)\-:]\s*/, '')
+        .replace(/\*\*/g, '')
+        .trim()
+    )
+    .filter((line) => line.length >= 4 && line.length <= 120);
+
+  return Array.from(new Set(lines)).slice(0, 6);
+}
+
 export default function Planner() {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [title, setTitle] = useState('');
@@ -60,10 +77,12 @@ export default function Planner() {
   const [due, setDue] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [subjectFilter, setSubjectFilter] = useState('الكل');
+  const [sortMode, setSortMode] = useState<SortMode>('newest');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [aiPlan, setAiPlan] = useState('');
   const [aiLoading, setAiLoading] = useState(false);
+  const [importingPlan, setImportingPlan] = useState(false);
 
   const db = createClient();
 
@@ -87,38 +106,69 @@ export default function Planner() {
     })();
   }, []);
 
-  async function add(e: React.FormEvent) {
-    e.preventDefault();
-    if (!title.trim()) return;
-    setError('');
+  async function insertTaskRecord(taskTitle: string, taskSubject: string, taskDue: string | null) {
     if (!db) {
       setError('أضف إعدادات Supabase لحفظ المهام.');
-      return;
+      return null;
     }
     const {
       data: { user },
     } = await db.auth.getUser();
     if (!user) {
       setError('سجّل الدخول أولاً لحفظ مهامك.');
-      return;
+      return null;
     }
     const { data, error: insertError } = await db
       .from('tasks')
       .insert({
         user_id: user.id,
-        title: title.trim(),
-        subject,
-        due_date: due || null,
+        title: taskTitle.trim(),
+        subject: taskSubject,
+        due_date: taskDue,
       })
       .select()
       .single();
 
-    if (insertError) setError(insertError.message);
-    else if (data) {
-      setTasks((v) => [data, ...v]);
+    if (insertError) {
+      setError(insertError.message);
+      return null;
+    }
+    return data as Task;
+  }
+
+  async function add(e: React.FormEvent) {
+    e.preventDefault();
+    if (!title.trim()) return;
+    setError('');
+    const created = await insertTaskRecord(title, subject, due || null);
+    if (created) {
+      setTasks((v) => [created, ...v]);
       setTitle('');
       setDue('');
     }
+  }
+
+  async function addSinglePlanItem(itemTitle: string) {
+    setError('');
+    const created = await insertTaskRecord(itemTitle, subject, null);
+    if (created) {
+      setTasks((v) => [created, ...v]);
+    }
+  }
+
+  async function addAllPlanItems(items: string[]) {
+    if (!items.length || importingPlan) return;
+    setImportingPlan(true);
+    setError('');
+    const added: Task[] = [];
+    for (const item of items) {
+      const created = await insertTaskRecord(item, subject, null);
+      if (created) added.push(created);
+    }
+    if (added.length > 0) {
+      setTasks((v) => [...added.reverse(), ...v]);
+    }
+    setImportingPlan(false);
   }
 
   async function toggle(t: Task) {
@@ -150,8 +200,8 @@ export default function Planner() {
       .join('\n');
 
     const prompt = pendingTitles
-      ? `رتب لي خطة مذاكرة مركزة وسريعة باللغة العربية للمهام التالية مع أوقات مقترحة:\n${pendingTitles}`
-      : `اقترح جدول مذاكرة يومي مختصر باللغة العربية لمادة ${subject} يتضمن جلسات تركيز ومراجعة.`;
+      ? `رتب لي خطة مذاكرة مركزة وسريعة في نقاط واضحة باللغة العربية للمهام التالية:\n${pendingTitles}`
+      : `اقترح خطة مذاكرة يومية مختصرة في نقاط واضحة باللغة العربية لمادة ${subject}.`;
 
     try {
       const res = await fetch('/api/assistant', {
@@ -172,6 +222,7 @@ export default function Planner() {
   const remainingCount = tasks.filter((t) => !t.completed).length;
   const overdueCount = tasks.filter((t) => isOverdue(t)).length;
   const todayCount = tasks.filter((t) => !t.completed && isDueToday(t)).length;
+  const extractedPlanItems = useMemo(() => (aiPlan ? extractPlanItems(aiPlan) : []), [aiPlan]);
 
   const availableSubjects = useMemo(() => {
     const set = new Set<string>(['الكل', ...SUBJECTS]);
@@ -182,14 +233,24 @@ export default function Planner() {
   }, [tasks]);
 
   const filteredTasks = useMemo(() => {
-    return tasks.filter((t) => {
+    const list = tasks.filter((t) => {
       if (subjectFilter !== 'الكل' && (t.subject || 'أخرى') !== subjectFilter) return false;
       if (statusFilter === 'completed' && !t.completed) return false;
       if (statusFilter === 'pending' && t.completed) return false;
       if (statusFilter === 'overdue' && !isOverdue(t)) return false;
       return true;
     });
-  }, [tasks, subjectFilter, statusFilter]);
+
+    if (sortMode === 'due_soon') {
+      return [...list].sort((a, b) => {
+        const ta = a.due_date ? new Date(a.due_date).getTime() : Number.MAX_SAFE_INTEGER;
+        const tb = b.due_date ? new Date(b.due_date).getTime() : Number.MAX_SAFE_INTEGER;
+        return ta - tb;
+      });
+    }
+
+    return list;
+  }, [tasks, subjectFilter, statusFilter, sortMode]);
 
   return (
     <div className="min-h-screen flex">
@@ -203,7 +264,7 @@ export default function Planner() {
               <div className="text-amber-200 text-xs mb-1.5">خطط بذكاء، أنجز بثقة</div>
               <h1 className="text-2xl font-extrabold">المخطط الدراسي الذكي</h1>
               <p className="muted text-sm mt-1.5">
-                رتّب مهامك حسب المادة والموعد، وتابع المتأخر منها، وولّد خطة مذاكرة سريعة.
+                رتّب مهامك حسب المادة والموعد، وتابع المتأخر منها، وحوّل خطط المساعد إلى مهام بضغطة واحدة.
               </p>
             </div>
 
@@ -234,12 +295,42 @@ export default function Planner() {
           </div>
 
           {aiPlan && (
-            <div className="mt-4 rounded-2xl bg-[#0b1726]/90 border border-teal-300/20 p-4 text-xs leading-6 whitespace-pre-wrap text-slate-200">
-              <div className="font-bold text-teal-300 mb-1.5 flex items-center gap-1.5">
-                <Sparkles size={14} />
-                <span>خطة المذاكرة المقترحة</span>
+            <div className="mt-4 rounded-2xl bg-[#0b1726]/90 border border-teal-300/20 p-4 text-xs leading-6 text-slate-200 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="font-bold text-teal-300 flex items-center gap-1.5">
+                  <Sparkles size={14} />
+                  <span>خطة المذاكرة المقترحة</span>
+                </div>
+                {extractedPlanItems.length > 0 && (
+                  <button
+                    type="button"
+                    disabled={importingPlan}
+                    onClick={() => addAllPlanItems(extractedPlanItems)}
+                    className="rounded-xl px-3 py-1.5 text-[11px] font-bold bg-amber-300/15 text-amber-200 border border-amber-300/30 hover:bg-amber-300/20 inline-flex items-center gap-1.5 whitespace-nowrap"
+                  >
+                    {importingPlan ? <Loader2 size={12} className="animate-spin" /> : <Plus size={12} />}
+                    <span>إضافة كل البنود ({extractedPlanItems.length})</span>
+                  </button>
+                )}
               </div>
-              {aiPlan}
+
+              <div className="whitespace-pre-wrap">{aiPlan}</div>
+
+              {extractedPlanItems.length > 0 && (
+                <div className="pt-2 border-t border-white/5 flex flex-wrap gap-1.5">
+                  {extractedPlanItems.map((item) => (
+                    <button
+                      key={item}
+                      type="button"
+                      onClick={() => addSinglePlanItem(item)}
+                      className="text-[11px] px-2.5 py-1.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-slate-200 inline-flex items-center gap-1.5 max-w-full"
+                    >
+                      <Plus size={12} className="text-teal-300 shrink-0" />
+                      <span className="truncate">{item}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -330,20 +421,31 @@ export default function Planner() {
                 ))}
               </div>
 
-              <label className="flex items-center gap-1.5 text-xs text-slate-300 shrink-0">
-                <Filter size={13} className="text-amber-300" />
-                <select
-                  value={subjectFilter}
-                  onChange={(e) => setSubjectFilter(e.target.value)}
-                  className="rounded-xl bg-[#0b1726] border border-white/10 px-2.5 py-1.5 text-xs outline-none"
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="flex items-center gap-1.5 text-xs text-slate-300 shrink-0">
+                  <Filter size={13} className="text-amber-300" />
+                  <select
+                    value={subjectFilter}
+                    onChange={(e) => setSubjectFilter(e.target.value)}
+                    className="rounded-xl bg-[#0b1726] border border-white/10 px-2.5 py-1.5 text-xs outline-none"
+                  >
+                    {availableSubjects.map((sub) => (
+                      <option key={sub} value={sub} className="bg-slate-900">
+                        {sub}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <button
+                  type="button"
+                  onClick={() => setSortMode((m) => (m === 'newest' ? 'due_soon' : 'newest'))}
+                  className="rounded-xl bg-[#0b1726] border border-white/10 px-2.5 py-1.5 text-xs text-slate-200 inline-flex items-center gap-1.5 whitespace-nowrap"
                 >
-                  {availableSubjects.map((sub) => (
-                    <option key={sub} value={sub} className="bg-slate-900">
-                      {sub}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                  <ArrowUpDown size={12} className="text-amber-300" />
+                  <span>{sortMode === 'due_soon' ? 'الأقرب تسليمًا' : 'الأحدث إضافة'}</span>
+                </button>
+              </div>
             </div>
 
             {loading ? (
