@@ -65,6 +65,42 @@ export function Dashboard({ data }: { data: DashboardData }) {
   const [asking, setAsking] = useState(false);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState('');
+  const [copiedAnswer, setCopiedAnswer] = useState(false);
+
+  useEffect(() => {
+    try {
+      const savedPrefs = window.localStorage.getItem('squad_study_session_prefs');
+      if (savedPrefs) {
+        const parsed = JSON.parse(savedPrefs) as { subject?: string; summaryNote?: string };
+        if (parsed.subject) setSubject(parsed.subject);
+        if (typeof parsed.summaryNote === 'string') setSummaryNote(parsed.summaryNote);
+      }
+    } catch {
+      // Ignore storage read errors
+    }
+  }, []);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        'squad_study_session_prefs',
+        JSON.stringify({ subject, summaryNote })
+      );
+    } catch {
+      // Ignore storage write errors
+    }
+  }, [subject, summaryNote]);
+
+  async function handleCopyAnswer() {
+    if (!answer) return;
+    try {
+      await navigator.clipboard.writeText(answer);
+      setCopiedAnswer(true);
+      window.setTimeout(() => setCopiedAnswer(false), 2000);
+    } catch {
+      setCopiedAnswer(false);
+    }
+  }
   const [todayMinutes, setTodayMinutes] = useState(initialMinutes);
   const [xp, setXp] = useState(data.profile.xp || 2850);
   useEffect(() => {
@@ -479,8 +515,18 @@ export function Dashboard({ data }: { data: DashboardData }) {
               </button>
             </form>
             {answer && (
-              <div className="mt-2 p-2.5 rounded-xl bg-[#071320]/95 border border-white/15 text-xs text-slate-100 leading-5 whitespace-pre-wrap max-h-28 overflow-auto">
-                {answer}
+              <div className="mt-2 p-2.5 rounded-xl bg-[#071320]/95 border border-white/15 text-xs text-slate-100 leading-5 max-h-28 overflow-auto">
+                <div className="flex items-center justify-between gap-2 mb-1.5 pb-1 border-b border-white/10">
+                  <span className="text-[10px] text-amber-200/90 font-bold">رد المساعد</span>
+                  <button
+                    type="button"
+                    onClick={handleCopyAnswer}
+                    className="rounded-lg bg-white/5 hover:bg-white/10 border border-white/15 px-2 py-0.5 text-[10px] font-bold text-slate-100 transition-colors"
+                  >
+                    {copiedAnswer ? 'تم النسخ ✓' : 'نسخ'}
+                  </button>
+                </div>
+                <div className="whitespace-pre-wrap">{answer}</div>
               </div>
             )}
           </div>
