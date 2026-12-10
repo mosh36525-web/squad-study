@@ -42,57 +42,63 @@ export function Topbar() {
   const [openSearch, setOpenSearch] = useState(false);
   const [dynamicItems, setDynamicItems] = useState<QuickResult[]>([]);
 
-  useEffect(() => {
+  async function syncProfileStats() {
     const db = createClient();
     if (!db) return;
-    let active = true;
+    const {
+      data: { user },
+    } = await db.auth.getUser();
+    if (!user) return;
 
-    (async () => {
-      const {
-        data: { user },
-      } = await db.auth.getUser();
-      if (!user || !active) return;
+    const [{ data: p }, { count }, { data: tasksData }, { data: groupsData }] = await Promise.all([
+      db.from('profiles').select('full_name,xp,streak').eq('id', user.id).maybeSingle(),
+      db.from('group_members').select('*', { count: 'exact', head: true }).eq('user_id', user.id),
+      db.from('tasks').select('id,title,subject').eq('user_id', user.id).limit(20),
+      db.from('study_groups').select('id,name,subject').limit(20),
+    ]);
 
-      const [{ data: p }, { count }, { data: tasksData }, { data: groupsData }] = await Promise.all([
-        db.from('profiles').select('full_name,xp,streak').eq('id', user.id).maybeSingle(),
-        db.from('group_members').select('*', { count: 'exact', head: true }).eq('user_id', user.id),
-        db.from('tasks').select('id,title,subject').eq('user_id', user.id).limit(20),
-        db.from('study_groups').select('id,name,subject').limit(20),
-      ]);
+    if (p) {
+      if (typeof p.xp === 'number') setXp(p.xp);
+      if (typeof p.streak === 'number') setStreak(p.streak);
+      if (p.full_name) setName((p.full_name || 'م').trim().slice(0, 1) || 'م');
+    }
+    if (typeof count === 'number') setMembers(count);
 
-      if (!active) return;
-      if (p) {
-        setXp(p.xp || 0);
-        setStreak(p.streak || 0);
-        setName((p.full_name || 'م').trim().slice(0, 1) || 'م');
+    const items: QuickResult[] = [];
+    for (const t of tasksData || []) {
+      items.push({
+        id: `t-${t.id}`,
+        title: t.title,
+        subtitle: t.subject || 'مهمة دراسية',
+        href: '/planner',
+        badge: 'مهمة',
+      });
+    }
+    for (const g of groupsData || []) {
+      items.push({
+        id: `g-${g.id}`,
+        title: g.name,
+        subtitle: g.subject || 'مجموعة دراسية',
+        href: `/groups/${g.id}`,
+        badge: 'مجموعة',
+      });
+    }
+    setDynamicItems(items);
+  }
+
+  useEffect(() => {
+    syncProfileStats();
+    const onStatsUpdate = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ xp?: number; streak?: number; fullName?: string }>).detail;
+      if (detail) {
+        if (typeof detail.xp === 'number') setXp(detail.xp);
+        if (typeof detail.streak === 'number') setStreak(detail.streak);
+        if (detail.fullName) setName(detail.fullName.trim().slice(0, 1) || 'م');
       }
-      if (typeof count === 'number') setMembers(count);
-
-      const items: QuickResult[] = [];
-      for (const t of tasksData || []) {
-        items.push({
-          id: `t-${t.id}`,
-          title: t.title,
-          subtitle: t.subject || 'مهمة دراسية',
-          href: '/planner',
-          badge: 'مهمة',
-        });
-      }
-      for (const g of groupsData || []) {
-        items.push({
-          id: `g-${g.id}`,
-          title: g.name,
-          subtitle: g.subject || 'مجموعة دراسية',
-          href: `/groups/${g.id}`,
-          badge: 'مجموعة',
-        });
-      }
-      setDynamicItems(items);
-    })();
-
-    return () => {
-      active = false;
+      syncProfileStats();
     };
+    window.addEventListener('squad-stats-updated', onStatsUpdate);
+    return () => window.removeEventListener('squad-stats-updated', onStatsUpdate);
   }, []);
 
   const results = useMemo(() => {
@@ -118,7 +124,7 @@ export function Topbar() {
   }
 
   return (
-    <header className="flex items-center justify-between gap-2 sm:gap-4 py-2 mb-4 min-w-0 relative z-30">
+    <header className="flex items-center justify-between gap-2 sm:gap-4 py-2 mb-3 min-w-0 relative z-30">
       <div className="relative flex-1 min-w-0 max-w-md">
         <form onSubmit={handleSearchSubmit} className="relative">
           <Search
@@ -132,7 +138,7 @@ export function Topbar() {
               setQuery(e.target.value);
               setOpenSearch(true);
             }}
-            placeholder="ابحث عن صفحة أو مهمة أو مجموعة..."
+            placeholder="ابحث عن أي شيء..."
             className="w-full min-w-0 rounded-full bg-[#0b1726]/90 border border-white/10 py-2.5 pr-10 pl-9 text-xs outline-none focus:border-teal-400/50 transition-colors"
           />
           {query && (
@@ -161,6 +167,7 @@ export function Topbar() {
                   <Link
                     key={item.id}
                     href={item.href}
+                    prefetch={true}
                     onClick={() => setOpenSearch(false)}
                     className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl hover:bg-white/[0.05] transition-colors min-w-0"
                   >
@@ -180,7 +187,7 @@ export function Topbar() {
         )}
       </div>
 
-      <div className="flex items-center gap-2.5 sm:gap-4 shrink-0">
+      <div className="flex items-center gap-2 sm:gap-3 shrink-0">
         <button
           type="button"
           aria-label="الإشعارات"
@@ -202,10 +209,10 @@ export function Topbar() {
 
         <div className="hidden xl:flex items-center gap-1.5 text-xs whitespace-nowrap shrink-0 px-2.5 py-1.5 rounded-full bg-white/[0.03] border border-white/5">
           <Users size={16} className="text-teal-300 shrink-0" />
-          <b className="tabular-nums">{members} مجموعة</b>
+          <b className="tabular-nums">{members} عضو</b>
         </div>
 
-        <Link href="/settings" className="flex items-center gap-1.5 shrink-0 whitespace-nowrap">
+        <Link href="/settings" prefetch={true} className="flex items-center gap-1.5 shrink-0 whitespace-nowrap">
           <div className="w-9 h-9 rounded-full bg-gradient-to-br from-amber-100 to-orange-500 text-slate-900 font-bold grid place-items-center shrink-0">
             {name}
           </div>

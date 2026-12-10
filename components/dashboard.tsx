@@ -8,22 +8,35 @@ import {
   ArrowUpLeft,
   Play,
   Pause,
-  Plus,
   CalendarDays,
   Trophy,
   Flame,
-  CheckCircle2,
   Send,
   Sparkles,
-  Clock3,
-  Users,
+  BookOpen,
+  FileText,
+  HelpCircle,
   RotateCcw,
   Brain,
   Loader2,
   Save,
+  BarChart3,
+  MessageSquarePlus,
 } from 'lucide-react';
 import type { DashboardData } from '@/lib/types';
 import { createClient } from '@/lib/supabase/client';
+
+type AiTab = 'explain' | 'summary' | 'quiz';
+
+const WEEK_DAYS = [
+  { day: 'السبت', state: 'study' },
+  { day: 'الأحد', state: 'study' },
+  { day: 'الاثنين', state: 'break' },
+  { day: 'الثلاثاء', state: 'study' },
+  { day: 'الأربعاء', state: 'study' },
+  { day: 'الخميس', state: 'study' },
+  { day: 'الجمعة', state: 'break' },
+];
 
 function Panel({ children, className = '' }: { children: React.ReactNode; className?: string }) {
   return <section className={`glass rounded-[20px] p-4 md:p-5 min-w-0 ${className}`}>{children}</section>;
@@ -34,15 +47,15 @@ export function Dashboard({ data }: { data: DashboardData }) {
   const [running, setRunning] = useState(false);
   const [mode, setMode] = useState<'pomodoro' | 'stopwatch'>('pomodoro');
   const [subject, setSubject] = useState('الرياضيات');
+  const [summaryNote, setSummaryNote] = useState('');
+  const [aiTab, setAiTab] = useState<AiTab>('explain');
   const [message, setMessage] = useState('');
   const [answer, setAnswer] = useState('');
   const [asking, setAsking] = useState(false);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState('');
-  const [tasks, setTasks] = useState(data.tasks);
-  const [newTask, setNewTask] = useState('');
-  const [showTask, setShowTask] = useState(false);
   const [todayMinutes, setTodayMinutes] = useState(data.todayMinutes);
+  const [xp, setXp] = useState(data.profile.xp || 2850);
 
   useEffect(() => {
     if (!running) return;
@@ -66,7 +79,6 @@ export function Dashboard({ data }: { data: DashboardData }) {
       ? Math.max(0, Math.min(100, ((1500 - seconds) / 1500) * 100))
       : Math.min(100, (seconds / 3600) * 100);
 
-  const completed = tasks.filter((t) => t.completed).length;
   const dailyPct = Math.min(100, Math.round((todayMinutes / 120) * 100));
 
   async function saveSession() {
@@ -76,9 +88,14 @@ export function Dashboard({ data }: { data: DashboardData }) {
       return;
     }
     setSaving(true);
+    setNotice('');
+
+    let nextXp = xp + minutes * 2;
     const db = createClient();
     if (db) {
-      const { data: { user } } = await db.auth.getUser();
+      const {
+        data: { user },
+      } = await db.auth.getUser();
       if (user) {
         const { error } = await db.from('study_sessions').insert({
           user_id: user.id,
@@ -91,14 +108,26 @@ export function Dashboard({ data }: { data: DashboardData }) {
           setSaving(false);
           return;
         }
-        await db.from('profiles').update({ xp: (data.profile.xp || 0) + minutes * 2 }).eq('id', user.id);
+        const { data: currentProfile } = await db
+          .from('profiles')
+          .select('xp')
+          .eq('id', user.id)
+          .maybeSingle();
+        nextXp = (Number(currentProfile?.xp) || xp) + minutes * 2;
+        await db.from('profiles').update({ xp: nextXp }).eq('id', user.id);
       }
     }
+
+    setXp(nextXp);
     setTodayMinutes((v) => v + minutes);
-    setNotice(`تم حفظ جلسة ${minutes} دقيقة وإضافة نقاط الخبرة!`);
+    setNotice(`تم حفظ جلسة ${minutes} دقيقة وإضافة +${minutes * 2} XP!`);
     setRunning(false);
     setSeconds(mode === 'pomodoro' ? 1500 : 0);
     setSaving(false);
+
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('squad-stats-updated', { detail: { xp: nextXp } }));
+    }
   }
 
   async function askAI(e: React.FormEvent) {
@@ -106,11 +135,19 @@ export function Dashboard({ data }: { data: DashboardData }) {
     if (!message.trim()) return;
     setAsking(true);
     setAnswer('');
+
+    const prefix =
+      aiTab === 'explain'
+        ? 'اشرح بأسلوب واضح ومبسط: '
+        : aiTab === 'summary'
+        ? 'لخص أهم القوانين والنقاط الرئيسية: '
+        : 'ضع أسئلة اختبار تفاعلية قصيرة: ';
+
     try {
       const r = await fetch('/api/assistant', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message }),
+        body: JSON.stringify({ message: `${prefix}${message.trim()} (${subject})` }),
       });
       const j = await r.json();
       setAnswer(j.answer || j.error || 'لم أتمكن من إنشاء إجابة.');
@@ -121,86 +158,59 @@ export function Dashboard({ data }: { data: DashboardData }) {
     }
   }
 
-  async function addTask(e: React.FormEvent) {
-    e.preventDefault();
-    if (!newTask.trim()) return;
-    const db = createClient();
-    let task: any = { id: crypto.randomUUID(), title: newTask, subject, completed: false };
-    if (db) {
-      const { data: { user } } = await db.auth.getUser();
-      if (user) {
-        const { data: created, error } = await db
-          .from('tasks')
-          .insert({ user_id: user.id, title: newTask, subject })
-          .select()
-          .single();
-        if (error) {
-          setNotice('تعذرت إضافة المهمة.');
-          return;
-        }
-        task = created;
-      }
-    }
-    setTasks((v) => [task, ...v]);
-    setNewTask('');
-    setShowTask(false);
-  }
-
-  async function toggleTask(id: string, checked: boolean) {
-    const db = createClient();
-    if (db) {
-      const { data: { user } } = await db.auth.getUser();
-      if (user) await db.from('tasks').update({ completed: checked }).eq('id', id).eq('user_id', user.id);
-    }
-    setTasks((v) => v.map((t) => (t.id === id ? { ...t, completed: checked } : t)));
-  }
-
-  const suggestions = [
-    'اشرح لي هذا الموضوع ببساطة',
-    'لخص أهم النقاط',
-    'اختبر معلوماتي',
-    'أنشئ خطة مذاكرة',
+  const aiPrompts = [
+    { label: 'اشرح لي هذا الموضوع', prompt: `اشرح لي درساً أساسياً في ${subject} بأمثلة واضحة` },
+    { label: 'لخص لي أهم النقاط', prompt: `لخص لي أهم القوانين والأفكار في ${subject}` },
+    { label: 'اختبر معلوماتي', prompt: `اختبر معلوماتي في ${subject} بثلاثة أسئلة قصيرة` },
   ];
+
+  const studyHours = Math.max(1, Number((todayMinutes / 60).toFixed(1)));
+  const topSubject = data.tasks[0]?.subject || subject;
 
   return (
     <div className="space-y-4 min-w-0">
-      <div className="scene-banner rounded-[20px] border border-white/10 p-4 md:p-5 flex flex-col md:flex-row items-center justify-between gap-4 min-h-[92px] relative overflow-hidden">
-        <div className="absolute inset-0 grid-glow opacity-50 pointer-events-none" />
-        <div className="relative flex items-center gap-3 min-w-0">
-          <div className="w-10 h-10 rounded-full bg-amber-300/15 border border-amber-200/20 grid place-items-center text-amber-200 shrink-0">
-            <Sparkles size={19} />
+      {/* شريط العبارة التحفيزية وهدف اليوم */}
+      <div className="scene-banner rounded-[20px] border border-white/10 px-4 py-3.5 md:px-6 flex flex-col sm:flex-row items-center justify-between gap-4 relative overflow-hidden">
+        <div className="absolute inset-0 grid-glow opacity-45 pointer-events-none" />
+
+        <div className="relative flex items-center gap-2.5 min-w-0">
+          <div className="w-9 h-9 rounded-full bg-amber-300/15 border border-amber-200/25 grid place-items-center text-amber-200 shrink-0">
+            <Sparkles size={17} />
           </div>
-          <div className="min-w-0">
-            <div className="font-bold text-sm">كل دقيقة مذاكرة.. تقرّبك من أهدافك</div>
-            <div className="text-[10px] text-slate-300/70 mt-1">استمر، أنت تبني عادة تصنع الفرق 🌿</div>
+          <div className="font-bold text-sm md:text-base text-slate-100 truncate">
+            &ldquo;كل دقيقة مذاكرة .. تقربك من أهدافك&rdquo;
           </div>
         </div>
 
         <div className="relative flex items-center gap-3 shrink-0">
           <div className="text-left">
-            <div className="text-[10px] muted whitespace-nowrap">هدفك اليومي</div>
-            <div className="text-xl font-extrabold tabular-nums whitespace-nowrap">
+            <div className="text-[11px] muted whitespace-nowrap">هدفك اليومي</div>
+            <div className="text-lg font-extrabold tabular-nums whitespace-nowrap">
               120 <span className="text-xs muted font-normal">دقيقة</span>
             </div>
           </div>
           <div
-            className="w-14 h-14 rounded-full p-[4px] shrink-0"
-            style={{ background: 'conic-gradient(#35d6b6 0 75%,#24384a 75% 100%)' }}
+            className="w-12 h-12 rounded-full p-[4px] shrink-0"
+            style={{
+              background: `conic-gradient(#35d6b6 0 ${dailyPct}%,#24384a ${dailyPct}% 100%)`,
+            }}
           >
-            <div className="w-full h-full rounded-full bg-[#0c1a29] grid place-items-center text-xs font-bold tabular-nums">
-              75%
+            <div className="w-full h-full rounded-full bg-[#0c1a29] grid place-items-center text-[11px] font-bold tabular-nums">
+              {dailyPct}%
             </div>
           </div>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-[1.75fr_1fr] gap-4 min-w-0">
+      {/* الصف الرئيسي: غرفتك الدراسية + مساعد AI */}
+      <div className="grid grid-cols-1 xl:grid-cols-[1.68fr_1fr] gap-4 min-w-0">
         <Panel>
           <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
             <div className="flex items-center gap-2 min-w-0">
               <span className="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_10px_#34d399] shrink-0" />
               <b className="text-sm whitespace-nowrap">غرفتك الدراسية</b>
             </div>
+
             <div className="flex rounded-full bg-black/25 p-1 text-[10px] shrink-0">
               <button
                 type="button"
@@ -209,13 +219,13 @@ export function Dashboard({ data }: { data: DashboardData }) {
                   setSeconds(1500);
                   setRunning(false);
                 }}
-                className={`px-3 py-2 rounded-full whitespace-nowrap transition-colors ${
+                className={`px-3 py-1.5 rounded-full whitespace-nowrap transition-colors ${
                   mode === 'pomodoro'
                     ? 'bg-gradient-to-l from-amber-300 to-amber-500 text-slate-900 font-bold'
-                    : ''
+                    : 'text-slate-300'
                 }`}
               >
-                ◷ Pomodoro
+                🍅 Pomodoro
               </button>
               <button
                 type="button"
@@ -224,13 +234,13 @@ export function Dashboard({ data }: { data: DashboardData }) {
                   setSeconds(0);
                   setRunning(false);
                 }}
-                className={`px-3 py-2 rounded-full whitespace-nowrap transition-colors ${
+                className={`px-3 py-1.5 rounded-full whitespace-nowrap transition-colors ${
                   mode === 'stopwatch'
                     ? 'bg-gradient-to-l from-amber-300 to-amber-500 text-slate-900 font-bold'
-                    : ''
+                    : 'text-slate-300'
                 }`}
               >
-                Stopwatch
+                ⏱ Stopwatch
               </button>
             </div>
           </div>
@@ -243,27 +253,27 @@ export function Dashboard({ data }: { data: DashboardData }) {
               }}
             >
               <div className="rounded-full w-full h-full bg-[#0b1725] flex flex-col items-center justify-center border border-white/5">
-                <div className="text-[11px] text-emerald-300 mb-2">
+                <div className="text-[11px] text-emerald-300 mb-1.5">
                   {mode === 'pomodoro' ? 'جلسة تركيز' : 'ساعة الإيقاف'}
                 </div>
                 <div className="text-[38px] font-extrabold tabular-nums leading-none">{fmt(seconds)}</div>
-                <div className="text-[10px] muted mt-3">
-                  {mode === 'pomodoro' ? '🍅 Pomodoro' : '⏱ Stopwatch'}
+                <div className="text-[10px] muted mt-2.5">
+                  {mode === 'pomodoro' ? '● Pomodoro' : '● Stopwatch'}
                 </div>
               </div>
-              <div className="absolute top-5 right-1/2 translate-x-1/2 w-5 h-5 rounded-full bg-amber-300 text-slate-900 grid place-items-center">
+              <div className="absolute top-4 right-1/2 translate-x-1/2 w-5 h-5 rounded-full bg-amber-300 text-slate-900 grid place-items-center">
                 {running ? <Pause size={10} /> : <Timer size={10} />}
               </div>
             </div>
 
             <div className="flex-1 w-full min-w-0">
-              <div className="grid grid-cols-3 gap-2 mb-4">
+              <div className="grid grid-cols-3 gap-2 mb-3">
                 {[5, 10, 15].map((n) => (
                   <button
                     key={n}
                     type="button"
                     onClick={() => setSeconds((s) => Math.max(0, s + n * 60))}
-                    className="soft-border rounded-xl py-2.5 hover:border-amber-300/40 transition-colors"
+                    className="soft-border rounded-xl py-2 hover:border-amber-300/40 transition-colors"
                   >
                     <b className="text-sm tabular-nums">+{n}</b>
                     <div className="text-[10px] muted">دقائق</div>
@@ -275,9 +285,9 @@ export function Dashboard({ data }: { data: DashboardData }) {
                 <button
                   type="button"
                   onClick={() => setRunning(!running)}
-                  className="flex-1 rounded-xl gold-button py-3 flex items-center justify-center gap-2 text-sm whitespace-nowrap"
+                  className="flex-1 rounded-xl gold-button py-2.5 flex items-center justify-center gap-2 text-sm whitespace-nowrap"
                 >
-                  {running ? <Pause size={16} className="shrink-0" /> : <Play size={16} className="shrink-0" />}
+                  {running ? <Pause size={15} className="shrink-0" /> : <Play size={15} className="shrink-0" />}
                   <span>{running ? 'إيقاف مؤقت' : 'ابدأ التركيز'}</span>
                 </button>
                 <button
@@ -289,21 +299,20 @@ export function Dashboard({ data }: { data: DashboardData }) {
                   }}
                   className="px-3 rounded-xl soft-border shrink-0"
                 >
-                  <RotateCcw size={16} />
+                  <RotateCcw size={15} />
+                </button>
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={saveSession}
+                  className="px-3.5 rounded-xl text-xs text-teal-200 border border-teal-300/20 bg-teal-300/10 flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                >
+                  <Save size={14} />
+                  <span>{saving ? 'حفظ...' : 'حفظ'}</span>
                 </button>
               </div>
 
-              <button
-                type="button"
-                disabled={saving}
-                onClick={saveSession}
-                className="w-full mt-2 rounded-xl py-2.5 text-xs text-teal-200 border border-teal-300/20 bg-teal-300/5 flex items-center justify-center gap-2 whitespace-nowrap"
-              >
-                <Save size={14} className="shrink-0" />
-                <span>{saving ? 'جارٍ الحفظ...' : 'إنهاء الجلسة وحفظها'}</span>
-              </button>
-
-              <div className="grid grid-cols-2 gap-2 mt-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 mt-3">
                 <label className="rounded-xl muted-panel p-2.5 min-w-0">
                   <div className="text-[10px] muted">المادة</div>
                   <select
@@ -328,14 +337,24 @@ export function Dashboard({ data }: { data: DashboardData }) {
                         running ? 'bg-emerald-400 animate-pulse' : 'bg-slate-500'
                       }`}
                     />
-                    <span className="truncate">{running ? 'في جلسة تركيز' : 'جاهز للتركيز'}</span>
+                    <span className="truncate">{running ? 'أذاكر بتركيز' : 'جاهز للتركيز'}</span>
                   </div>
                 </div>
+
+                <label className="rounded-xl muted-panel p-2.5 min-w-0">
+                  <div className="text-[10px] muted">الملخص (اختياري)</div>
+                  <input
+                    value={summaryNote}
+                    onChange={(e) => setSummaryNote(e.target.value)}
+                    placeholder="نقطة الجلسة..."
+                    className="w-full bg-transparent text-xs mt-1 outline-none"
+                  />
+                </label>
               </div>
             </div>
           </div>
 
-          <div className="mt-5 pt-4 border-t border-white/5">
+          <div className="mt-4 pt-3.5 border-t border-white/5">
             <div className="flex justify-between text-xs mb-2">
               <span className="flex items-center gap-2">
                 <Target size={15} className="text-amber-300 shrink-0" />
@@ -349,88 +368,115 @@ export function Dashboard({ data }: { data: DashboardData }) {
                 style={{ width: `${dailyPct}%` }}
               />
             </div>
-            <div className="text-[10px] muted mt-2 tabular-nums">أنجزت {todayMinutes} من 120 دقيقة</div>
+            <div className="text-[10px] muted mt-1.5 tabular-nums">
+              أنجزت {todayMinutes} من 120 دقيقة · {xp.toLocaleString('ar')} XP
+            </div>
           </div>
 
-          {notice && <div className="mt-3 text-xs text-amber-200">{notice}</div>}
+          {notice && <div className="mt-2.5 text-xs text-amber-200">{notice}</div>}
         </Panel>
 
-        <Panel className="relative overflow-hidden">
-          <div className="flex justify-between items-center gap-2 mb-4">
-            <b className="flex gap-2 items-center text-sm whitespace-nowrap">
-              <Sparkles size={17} className="text-amber-300 shrink-0" />
-              <span>مساعد AI</span>
-            </b>
-            <span className="text-[10px] text-teal-300 whitespace-nowrap">مساعدك الدراسي</span>
-          </div>
+        <Panel className="relative overflow-hidden flex flex-col justify-between">
+          <div>
+            <div className="flex justify-between items-center gap-2 mb-3">
+              <b className="flex gap-2 items-center text-sm whitespace-nowrap">
+                <Sparkles size={17} className="text-amber-300 shrink-0" />
+                <span>مساعد AI</span>
+              </b>
+              <div className="flex gap-1 text-[10px] shrink-0">
+                {[
+                  { id: 'explain', label: 'شرح', icon: BookOpen },
+                  { id: 'summary', label: 'قوانين/ملخص', icon: FileText },
+                  { id: 'quiz', label: 'اختبار تفاعلي', icon: HelpCircle },
+                ].map(({ id, label, icon: Icon }) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setAiTab(id as AiTab)}
+                    className={`px-2 py-1 rounded-lg inline-flex items-center gap-1 whitespace-nowrap transition-colors ${
+                      aiTab === id
+                        ? 'bg-teal-400/15 text-teal-200 border border-teal-300/25'
+                        : 'text-slate-400 hover:text-slate-200'
+                    }`}
+                  >
+                    <Icon size={11} />
+                    <span>{label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
 
-          <div className="rounded-2xl bg-[#101f31] border border-white/5 p-3 min-h-28 relative overflow-hidden">
-            <div className="absolute -left-5 -bottom-8 w-28 h-28 rounded-full bg-cyan-400/10 blur-2xl pointer-events-none" />
-            <div className="flex gap-3 relative min-w-0">
-              <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-cyan-200 to-blue-700 grid place-items-center text-slate-950 shadow-lg shrink-0">
-                <Brain size={23} />
+            <div className="rounded-2xl bg-[#101f31] border border-white/5 p-3 relative overflow-hidden">
+              <div className="flex gap-3 items-center min-w-0">
+                <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-cyan-200 to-blue-700 grid place-items-center text-slate-950 shadow-lg shrink-0">
+                  <Brain size={22} />
+                </div>
+                <div className="min-w-0">
+                  <b className="text-xs">مرحباً بك يا صديقي! ✨</b>
+                  <p className="text-[11px] text-slate-300 leading-5 mt-0.5">
+                    كيف يمكنني مساعدتك اليوم في المذاكرة أو حل المسائل؟
+                  </p>
+                </div>
               </div>
-              <div className="min-w-0">
-                <b className="text-xs">مرحباً بك يا صديقي! ✨</b>
-                <p className="text-[11px] text-slate-300 leading-6 mt-1">
-                  أنا هنا لمساعدتك على الفهم والتخطيط والاستعداد للاختبارات.
-                </p>
-              </div>
+            </div>
+
+            <div className="space-y-1.5 my-3">
+              {aiPrompts.map((item) => (
+                <button
+                  key={item.label}
+                  type="button"
+                  onClick={() => setMessage(item.prompt)}
+                  className="w-full text-right text-[11px] rounded-xl soft-border px-3 py-2 hover:border-amber-300/40 text-slate-200 truncate block transition-colors"
+                >
+                  {item.label}
+                </button>
+              ))}
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-2 my-3">
-            {suggestions.map((x) => (
+          <div>
+            <form onSubmit={askAI} className="flex gap-2 min-w-0">
+              <input
+                value={message}
+                onChange={(e) => setMessage(e.target.value)}
+                placeholder="اكتب سؤالك هنا..."
+                className="min-w-0 flex-1 rounded-xl bg-black/20 border border-white/10 px-3 py-2.5 text-xs outline-none focus:border-teal-400/50"
+              />
               <button
-                key={x}
-                type="button"
-                onClick={() => setMessage(x)}
-                className="text-[10px] rounded-xl soft-border p-2 hover:border-amber-300/40 text-slate-300 truncate"
+                type="submit"
+                disabled={asking}
+                aria-label="إرسال"
+                className="w-11 shrink-0 rounded-xl gold-button grid place-items-center"
               >
-                {x}
+                {asking ? <Loader2 size={15} className="animate-spin" /> : <Send size={15} />}
               </button>
-            ))}
+            </form>
+
+            {answer && (
+              <div className="mt-2.5 p-3 rounded-xl muted-panel text-xs leading-6 whitespace-pre-wrap max-h-40 overflow-auto">
+                {answer}
+              </div>
+            )}
           </div>
-
-          <form onSubmit={askAI} className="flex gap-2 min-w-0">
-            <input
-              value={message}
-              onChange={(e) => setMessage(e.target.value)}
-              placeholder="اكتب سؤالك هنا..."
-              className="min-w-0 flex-1 rounded-xl bg-black/20 border border-white/10 px-3 py-3 text-xs outline-none focus:border-teal-400/50"
-            />
-            <button
-              type="submit"
-              disabled={asking}
-              aria-label="إرسال"
-              className="w-11 shrink-0 rounded-xl gold-button grid place-items-center"
-            >
-              {asking ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
-            </button>
-          </form>
-
-          {answer && (
-            <div className="mt-3 p-3 rounded-xl muted-panel text-xs leading-6 whitespace-pre-wrap max-h-48 overflow-auto">
-              {answer}
-            </div>
-          )}
         </Panel>
       </div>
 
+      {/* الصف السفلي: لوحة الترتيب + أسئلة الشلة (SOS) + المخطط الدراسي والتحليلات */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 min-w-0">
+        {/* لوحة الترتيب */}
         <Panel>
           <div className="flex justify-between items-center gap-2 mb-4">
             <b className="flex items-center gap-2 text-sm whitespace-nowrap">
               <Trophy size={17} className="text-amber-300 shrink-0" />
               <span>لوحة الترتيب</span>
             </b>
-            <Link href="/leaderboard" className="text-[10px] text-amber-200 whitespace-nowrap shrink-0">
-              عرض الكل <ArrowUpLeft size={12} className="inline" />
+            <Link href="/leaderboard" prefetch={true} className="text-[10px] text-amber-200 whitespace-nowrap shrink-0">
+              الأسبوع الحالي <ArrowUpLeft size={12} className="inline" />
             </Link>
           </div>
           <div className="space-y-3">
             {data.leaderboard.slice(0, 3).map((u, i) => (
-              <div key={u.id} className="flex items-center gap-3 min-w-0">
+              <div key={u.id} className="flex items-center gap-3 min-w-0 rounded-xl bg-white/[0.02] p-2">
                 <span className="text-xs muted w-4 tabular-nums shrink-0">{u.rank}</span>
                 <div
                   className={`w-9 h-9 rounded-full grid place-items-center font-bold shrink-0 ${
@@ -451,105 +497,101 @@ export function Dashboard({ data }: { data: DashboardData }) {
           </div>
         </Panel>
 
-        <Panel>
-          <div className="flex justify-between items-center gap-2 mb-4">
-            <b className="flex items-center gap-2 text-sm whitespace-nowrap">
-              <CalendarDays size={17} className="text-amber-300 shrink-0" />
-              <span>مهام اليوم</span>
-            </b>
-            <button
-              type="button"
-              onClick={() => setShowTask((v) => !v)}
-              className="text-[10px] text-amber-200 whitespace-nowrap shrink-0"
-            >
-              <Plus size={13} className="inline" /> إضافة مهمة
-            </button>
-          </div>
+        {/* أسئلة الشلة (SOS) */}
+        <Panel className="flex flex-col justify-between">
+          <div>
+            <div className="flex justify-between items-center gap-2 mb-3">
+              <b className="flex items-center gap-2 text-sm whitespace-nowrap">
+                <MessageSquarePlus size={17} className="text-amber-300 shrink-0" />
+                <span>أسئلة الشلة (SOS)</span>
+              </b>
+              <Link href="/groups" prefetch={true} className="text-[10px] text-amber-200 whitespace-nowrap shrink-0">
+                عرض الكل
+              </Link>
+            </div>
 
-          {showTask && (
-            <form onSubmit={addTask} className="flex gap-2 mb-3 min-w-0">
-              <input
-                autoFocus
-                value={newTask}
-                onChange={(e) => setNewTask(e.target.value)}
-                placeholder="اكتب المهمة..."
-                className="field text-xs min-w-0 flex-1"
-              />
-              <button type="submit" className="gold-button rounded-xl px-3 text-xs whitespace-nowrap shrink-0">
-                إضافة
-              </button>
-            </form>
-          )}
-
-          <div className="space-y-3">
-            {tasks.slice(0, 5).map((t) => (
-              <label key={t.id} className="flex gap-2 items-start cursor-pointer min-w-0">
-                <input
-                  type="checkbox"
-                  checked={t.completed}
-                  onChange={(e) => toggleTask(t.id, e.target.checked)}
-                  className="mt-1 accent-emerald-400 shrink-0"
-                />
-                <div className="min-w-0 flex-1">
-                  <div className={`text-xs truncate ${t.completed ? 'line-through muted' : ''}`}>{t.title}</div>
-                  <div className="text-[10px] muted mt-1 truncate">{t.subject || 'بدون مادة'}</div>
+            <div className="space-y-2.5">
+              <div className="rounded-xl muted-panel p-3">
+                <div className="text-xs font-semibold truncate">ممكن شرح قاعدة المشتقات؟</div>
+                <div className="text-[10px] muted mt-1 flex items-center justify-between gap-2">
+                  <span>رياضيات · منذ 12 دقيقة</span>
+                  <span className="text-teal-300">2 رد</span>
                 </div>
-              </label>
-            ))}
-          </div>
-
-          <div className="mt-3 text-[10px] muted tabular-nums">
-            أنجزت {completed} من {tasks.length} مهام
-          </div>
-        </Panel>
-
-        <Panel>
-          <div className="flex justify-between items-center gap-2 mb-4">
-            <b className="flex items-center gap-2 text-sm whitespace-nowrap">
-              <Users size={17} className="text-amber-300 shrink-0" />
-              <span>مجموعاتك</span>
-            </b>
-            <Link href="/groups" className="text-[10px] text-amber-200 whitespace-nowrap shrink-0">
-              اكتشف المزيد
-            </Link>
-          </div>
-
-          {data.groups.slice(0, 3).map((g) => (
-            <div key={g.id} className="flex items-center gap-3 mb-3 min-w-0">
-              <div className="w-9 h-9 rounded-xl bg-amber-300/10 text-amber-200 grid place-items-center shrink-0">
-                {g.icon || '✦'}
               </div>
-              <div className="flex-1 min-w-0">
-                <div className="text-xs font-semibold truncate">{g.name}</div>
-                <div className="text-[10px] muted truncate tabular-nums">
-                  {g.members_count || 0} عضو · {g.subject}
+              <div className="rounded-xl muted-panel p-3">
+                <div className="text-xs font-semibold truncate">أي المراجع أفضل للمذاكرة؟</div>
+                <div className="text-[10px] muted mt-1 flex items-center justify-between gap-2">
+                  <span>فيزياء · منذ 12 دقيقة</span>
+                  <span className="text-teal-300">3 ردود</span>
                 </div>
               </div>
             </div>
-          ))}
+          </div>
 
           <Link
             href="/groups"
-            className="block text-center rounded-xl soft-border py-2 text-xs mt-2 whitespace-nowrap"
+            prefetch={true}
+            className="mt-3 block text-center rounded-xl gold-button py-2.5 text-xs whitespace-nowrap"
           >
-            <Plus size={13} className="inline" /> انضم لمجموعة
+            + اطرح سؤالاً جديداً
           </Link>
         </Panel>
-      </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 min-w-0">
-        {[
-          { label: 'وقت المذاكرة اليوم', value: `${todayMinutes} د`, icon: Clock3 },
-          { label: 'سلسلة الاستمرارية', value: `${data.profile.streak} يوم`, icon: Flame },
-          { label: 'نقاط الخبرة', value: data.profile.xp.toLocaleString('ar'), icon: Trophy },
-          { label: 'المهام المكتملة', value: `${completed}/${tasks.length}`, icon: CheckCircle2 },
-        ].map(({ label, value, icon: Icon }) => (
-          <div key={label} className="glass rounded-2xl p-4 min-w-0">
-            <Icon size={17} className="text-amber-300 mb-3 shrink-0" />
-            <div className="text-xl font-extrabold tabular-nums truncate">{value}</div>
-            <div className="text-[10px] muted mt-1 truncate">{label}</div>
+        {/* المخطط الدراسي + تحليلاتك */}
+        <Panel className="flex flex-col justify-between">
+          <div>
+            <div className="flex justify-between items-center gap-2 mb-3">
+              <b className="flex items-center gap-2 text-sm whitespace-nowrap">
+                <CalendarDays size={17} className="text-amber-300 shrink-0" />
+                <span>المخطط الدراسي</span>
+              </b>
+              <Link href="/planner" prefetch={true} className="text-[10px] text-teal-300 whitespace-nowrap shrink-0">
+                85% التزام
+              </Link>
+            </div>
+
+            <div className="grid grid-cols-7 gap-1 text-center mb-3">
+              {WEEK_DAYS.map((d) => (
+                <div key={d.day} className="rounded-lg bg-white/[0.03] py-1.5 px-0.5">
+                  <div className="text-[9px] muted truncate">{d.day}</div>
+                  <div
+                    className={`w-2 h-2 rounded-full mx-auto mt-1.5 ${
+                      d.state === 'study' ? 'bg-teal-300' : 'bg-amber-300'
+                    }`}
+                  />
+                </div>
+              ))}
+            </div>
+
+            <div className="flex items-center justify-between text-[10px] muted px-1 mb-3">
+              <span className="inline-flex items-center gap-1">
+                <i className="w-2 h-2 rounded-full bg-teal-300 inline-block" /> مذاكرة
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <i className="w-2 h-2 rounded-full bg-amber-300 inline-block" /> استراحة
+              </span>
+            </div>
           </div>
-        ))}
+
+          <div className="rounded-xl bg-black/20 border border-white/5 p-3 space-y-2 text-xs">
+            <div className="flex items-center justify-between">
+              <span className="muted flex items-center gap-1.5">
+                <BarChart3 size={13} className="text-teal-300" /> ساعات المذاكرة
+              </span>
+              <b className="tabular-nums">{studyHours} h</b>
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="muted">المادة الأكثر مذاكرة</span>
+              <b className="text-amber-200 truncate max-w-[120px]">{topSubject}</b>
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="muted flex items-center gap-1">
+                <Flame size={13} className="text-orange-400" /> أيام متتالية
+              </span>
+              <b className="tabular-nums">{data.profile.streak} أيام</b>
+            </div>
+          </div>
+        </Panel>
       </div>
     </div>
   );
