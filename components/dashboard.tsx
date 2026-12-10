@@ -518,11 +518,25 @@ export function Dashboard({ data }: { data: DashboardData }) {
                   }`}
                 >
                   <div
-                    className={`w-8 h-8 mx-auto rounded-full grid place-items-center text-xs font-bold ${
-                      idx === 0 ? 'bg-amber-300/25 text-amber-200' : 'bg-slate-700/80 text-slate-200'
+                    className={`w-9 h-9 mx-auto rounded-full overflow-hidden grid place-items-center text-xs font-bold relative ${
+                      idx === 0 ? 'bg-amber-300/25 text-amber-200 ring-1 ring-amber-300/50' : 'bg-slate-700/80 text-slate-200'
                     }`}
                   >
-                    {u.avatar}
+                    <span className="pointer-events-none">{u.avatar}</span>
+                    <img
+                      src={
+                        idx === 0
+                          ? '/images/Student%20avatar%2001.png'
+                          : idx === 1
+                            ? '/images/Student%20avatar%2002.png'
+                            : '/images/Student%20avatar%2003.png'
+                      }
+                      alt={u.name}
+                      className="absolute inset-0 w-full h-full object-cover"
+                      onError={(e) => {
+                        (e.currentTarget as HTMLImageElement).style.display = 'none';
+                      }}
+                    />
                   </div>
                   <div className="text-[11px] font-bold truncate mt-1.5">{u.name}</div>
                   <div className="text-[10px] gold-text font-extrabold tabular-nums truncate">
