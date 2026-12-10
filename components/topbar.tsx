@@ -177,7 +177,7 @@ export function Topbar() {
                       <div className="text-xs font-semibold text-slate-100 truncate">{item.title}</div>
                       <div className="text-[10px] muted truncate">{item.subtitle}</div>
                     </div>
-                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-300/10 text-amber-200 whitespace-nowrap shrink-0 inline-flex items-center gap-1">
+                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-300/10 text-amber-200 whitespace-nowrap shrink-0 shrink-0 inline-flex items-center gap-1">
                       {item.badge}
                       <ArrowUpLeft size={11} />
                     </span>
@@ -199,22 +199,22 @@ export function Topbar() {
           <i className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-rose-500" />
         </button>
 
-        <div className="hidden sm:flex items-center gap-1.5 text-xs whitespace-nowrap shrink-0 px-2.5 py-1.5 rounded-full bg-white/[0.03] border border-white/5">
+        <div className="hidden sm:flex items-center gap-1.5 text-xs whitespace-nowrap shrink-0 shrink-0 px-2.5 py-1.5 rounded-full bg-white/[0.03] border border-white/5">
           <Star size={15} className="text-amber-300 shrink-0" />
           <b className="tabular-nums">{xp.toLocaleString('ar')} XP</b>
         </div>
 
-        <div className="hidden md:flex items-center gap-1.5 text-xs whitespace-nowrap shrink-0 px-2.5 py-1.5 rounded-full bg-white/[0.03] border border-white/5">
+        <div className="hidden md:flex items-center gap-1.5 text-xs whitespace-nowrap shrink-0 shrink-0 px-2.5 py-1.5 rounded-full bg-white/[0.03] border border-white/5">
           <Flame size={16} className="text-orange-400 shrink-0" />
           <b className="tabular-nums">{streak} يوم</b>
         </div>
 
-        <div className="hidden xl:flex items-center gap-1.5 text-xs whitespace-nowrap shrink-0 px-2.5 py-1.5 rounded-full bg-white/[0.03] border border-white/5">
+        <div className="hidden xl:flex items-center gap-1.5 text-xs whitespace-nowrap shrink-0 shrink-0 px-2.5 py-1.5 rounded-full bg-white/[0.03] border border-white/5">
           <Users size={16} className="text-teal-300 shrink-0" />
           <b className="tabular-nums">{members} عضو</b>
         </div>
 
-        <Link href="/settings" prefetch={true} className="flex items-center gap-1.5 shrink-0 whitespace-nowrap">
+        <Link href="/settings" prefetch={true} className="flex items-center gap-1.5 shrink-0 whitespace-nowrap shrink-0">
           <div className="relative overflow-hidden w-9 h-9 rounded-full bg-gradient-to-br from-amber-100 to-orange-500 text-slate-900 font-bold grid place-items-center shrink-0"><span className="pointer-events-none">{name}</span><img src={avatarUrl || "/images/user-avatar.png"} alt="صورة الحساب" className="absolute inset-0 w-full h-full object-cover" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }} /></div>
           <ChevronDown size={14} className="text-slate-400 shrink-0" />
         </Link>
