@@ -222,7 +222,7 @@ export function Dashboard({ data }: { data: DashboardData }) {
       </div>
       {/* الصف الرئيسي: غرفتك الدراسية + مساعد AI */}
       <div className="grid grid-cols-1 lg:grid-cols-[1.55fr_1fr] gap-3 min-w-0 items-stretch dashboard-main-grid">
-        <Panel className="flex flex-col justify-between relative overflow-hidden border-amber-300/20">
+        <Panel className="flex flex-col justify-between relative overflow-hidden border-amber-300/25 shadow-[0_12px_36px_rgba(0,0,0,0.45)] transition-all duration-200">
           <div className="pointer-events-none absolute inset-0 z-0">
             <img
               src="/images/study-room-art.png"
@@ -402,7 +402,7 @@ export function Dashboard({ data }: { data: DashboardData }) {
           </div>
         </Panel>
         {/* مساعد AI */}
-        <Panel className="relative overflow-hidden flex flex-col justify-between">
+        <Panel className="relative overflow-hidden flex flex-col justify-between border-white/15 shadow-[0_12px_36px_rgba(0,0,0,0.42)] transition-all duration-200">
           <div>
             <div className="flex flex-wrap justify-between items-center gap-1.5 mb-2">
               <b className="flex gap-1.5 items-center text-sm whitespace-nowrap">
@@ -500,7 +500,7 @@ export function Dashboard({ data }: { data: DashboardData }) {
             <div className="absolute inset-0 bg-gradient-to-t from-[#091523]/92 via-[#091523]/75 to-[#091523]/85" />
           </div>
         {/* لوحة الترتيب */}
-        <Panel className="flex flex-col justify-between">
+        <Panel className="flex flex-col justify-between border-white/15 hover:border-amber-300/25 shadow-[0_10px_28px_rgba(0,0,0,0.38)] transition-all duration-200">
           <div>
             <div className="flex justify-between items-center gap-2 mb-2.5">
               <b className="flex items-center gap-1.5 text-xs font-extrabold whitespace-nowrap">
@@ -566,7 +566,7 @@ export function Dashboard({ data }: { data: DashboardData }) {
           </div>
         </Panel>
         {/* أسئلة الشلة (SOS) */}
-        <Panel className="flex flex-col justify-between">
+        <Panel className="flex flex-col justify-between border-white/15 hover:border-amber-300/25 shadow-[0_10px_28px_rgba(0,0,0,0.38)] transition-all duration-200">
           <div>
             <div className="flex justify-between items-center gap-2 mb-2">
               <b className="flex items-center gap-1.5 text-xs font-extrabold whitespace-nowrap">
@@ -603,7 +603,7 @@ export function Dashboard({ data }: { data: DashboardData }) {
           </Link>
         </Panel>
         {/* المخطط الدراسي */}
-        <Panel className="flex flex-col justify-between">
+        <Panel className="flex flex-col justify-between border-white/15 hover:border-amber-300/25 shadow-[0_10px_28px_rgba(0,0,0,0.38)] transition-all duration-200">
           <div>
             <div className="flex justify-between items-center gap-2 mb-2">
               <b className="flex items-center gap-1.5 text-xs font-extrabold whitespace-nowrap">
@@ -641,7 +641,7 @@ export function Dashboard({ data }: { data: DashboardData }) {
           </div>
         </Panel>
         {/* تحليلاتك */}
-        <Panel className="flex flex-col justify-between">
+        <Panel className="flex flex-col justify-between border-white/15 hover:border-amber-300/25 shadow-[0_10px_28px_rgba(0,0,0,0.38)] transition-all duration-200">
           <div className="flex justify-between items-center gap-2 mb-2">
             <b className="flex items-center gap-1.5 text-xs font-extrabold whitespace-nowrap">
               <BarChart3 size={14} className="text-amber-300 shrink-0" />
