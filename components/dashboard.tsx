@@ -492,12 +492,12 @@ export function Dashboard({ data }: { data: DashboardData }) {
             <img
               src="/images/bottom-row-bg.png"
               alt=""
-              className="h-full w-full object-cover opacity-30 mix-blend-lighten"
+              className="h-full w-full object-cover opacity-20"
               onError={(e) => {
                 (e.currentTarget as HTMLImageElement).style.display = 'none';
               }}
             />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#091523]/85 via-[#091523]/55 to-[#091523]/70" />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#091523]/92 via-[#091523]/75 to-[#091523]/85" />
           </div>
         {/* لوحة الترتيب */}
         <Panel className="flex flex-col justify-between">
@@ -578,14 +578,14 @@ export function Dashboard({ data }: { data: DashboardData }) {
               </Link>
             </div>
             <div className="space-y-1.5">
-              <div className="rounded-xl bg-[#0b1827]/85 border border-white/5 p-2">
+              <div className="rounded-xl bg-[#071320]/90 border border-white/15 p-2 shadow-sm">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[11px] font-semibold truncate">ممكن شرح قاعدة المشتقات؟</span>
                   <span className="text-[10px] text-teal-300 shrink-0">2 رد</span>
                 </div>
                 <div className="text-[9px] muted mt-0.5">رياضيات · منذ 12 دقيقة</div>
               </div>
-              <div className="rounded-xl bg-[#0b1827]/85 border border-white/5 p-2">
+              <div className="rounded-xl bg-[#071320]/90 border border-white/15 p-2 shadow-sm">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[11px] font-semibold truncate">أي المراجع أفضل للمذاكرة؟</span>
                   <span className="text-[10px] text-teal-300 shrink-0">3 ردود</span>
@@ -597,7 +597,7 @@ export function Dashboard({ data }: { data: DashboardData }) {
           <Link
             href="/groups"
             prefetch={true}
-            className="mt-2 block text-center rounded-xl gold-button py-1.5 text-[11px] font-bold whitespace-nowrap"
+            className="mt-2 block text-center rounded-xl py-2 px-3 text-[11px] font-extrabold whitespace-nowrap bg-gradient-to-r from-[#f7d58b] via-[#e8b45a] to-[#cfa047] text-slate-950 border border-amber-200/80 shadow-[0_4px_16px_rgba(232,180,90,0.3)] hover:brightness-105 transition-all"
           >
             + اطرح سؤالاً جديداً
           </Link>
@@ -616,7 +616,7 @@ export function Dashboard({ data }: { data: DashboardData }) {
             </div>
             <div className="grid grid-cols-7 gap-1 text-center">
               {WEEK_DAYS.map((d) => (
-                <div key={d.day} className="rounded-lg bg-white/[0.03] py-1 px-0.5">
+                <div key={d.day} className="rounded-lg bg-[#071320]/85 border border-white/10 py-1 px-0.5">
                   <div className="text-[9px] muted truncate">{d.day}</div>
                   <div
                     className={`w-5 h-5 rounded-full mx-auto mt-1 grid place-items-center text-[10px] font-bold tabular-nums ${
