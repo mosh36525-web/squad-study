@@ -40,7 +40,21 @@ const WEEK_DAYS = [
 ];
 
 function Panel({ children, className = '' }: { children: React.ReactNode; className?: string }) {
-  return <section className={`glass rounded-[18px] p-3.5 min-w-0 ${className}`}>{children}</section>;
+  return <section className={`glass rounded-[18px] p-3.5 min-w-0 ${className}`}>
+              <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-[26px] z-0">
+                <img
+                  src="/images/Navy%20timer%20safe%20area.png"
+                  alt=""
+                  aria-hidden="true"
+                  className="h-full w-full object-cover opacity-35 mix-blend-screen"
+                />
+                <img
+                  src="/images/Soft%20teal%20edge%20light.png"
+                  alt=""
+                  aria-hidden="true"
+                  className="h-full w-full object-cover opacity-45 mix-blend-screen"
+                />
+              </div>{children}</section>;
 }
 
 export function Dashboard({ data }: { data: DashboardData }) {
