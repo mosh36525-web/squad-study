@@ -35,16 +35,16 @@ export function Sidebar() {
 
   return (
     <>
-      <aside className="hidden lg:flex w-[228px] xl:w-[244px] shrink-0 flex-col p-3 xl:p-4 min-h-screen border-l border-white/5 bg-[#071321]/90 sticky top-0 h-screen overflow-y-auto">
-        <Link href="/" prefetch={true} className="flex flex-col items-center gap-2 px-3 py-2 mb-3 shrink-0">
+      <aside className="hidden lg:flex w-[136px] xl:w-[156px] shrink-0 flex-col p-2 xl:p-3 min-h-screen border-l border-white/5 bg-[#071321]/90 sticky top-0 h-screen overflow-y-auto">
+        <Link href="/" prefetch={true} className="flex flex-col items-center gap-1.5 px-1 py-2 mb-3 shrink-0">
           <div className="w-13 h-13 rounded-2xl bg-gradient-to-br from-amber-100 to-amber-600 text-[#18202a] grid place-items-center shadow-lg shadow-amber-900/20 shrink-0">
             <BookOpen size={26} />
           </div>
           <div className="text-center">
-            <div className="font-extrabold text-base tracking-tight whitespace-nowrap">
+            <div className="font-extrabold text-sm xl:text-base tracking-tight whitespace-nowrap">
               Squad <span className="gold-text">Study</span>
             </div>
-            <div className="text-[10px] muted whitespace-nowrap">Study Together, Grow Together</div>
+            <div className="text-[8px] xl:text-[9px] muted whitespace-nowrap">Study Together, Grow Together</div>
           </div>
         </Link>
 
@@ -56,10 +56,10 @@ export function Sidebar() {
                 key={href}
                 href={href}
                 prefetch={true}
-                className={`nav-link flex items-center gap-2.5 min-w-0 ${active ? 'active' : ''}`}
+                className={`nav-link flex items-center gap-1.5 min-w-0 ${active ? 'active' : ''}`}
               >
                 <Icon size={17} className="shrink-0" />
-                <span className="text-[13px] font-semibold truncate">{label}</span>
+                <span className="text-[10px] xl:text-[11px] font-semibold truncate">{label}</span>
               </Link>
             );
           })}
@@ -68,20 +68,20 @@ export function Sidebar() {
         <Link
           href="/planner"
           prefetch={true}
-          className="mt-3 rounded-2xl p-3 border border-amber-300/15 bg-gradient-to-br from-amber-400/10 to-transparent shrink-0"
+          className="mt-2 rounded-2xl p-2 border border-amber-300/15 bg-gradient-to-br from-amber-400/10 to-transparent shrink-0"
         >
-          <div className="flex items-center gap-2 text-amber-200 text-xs font-bold whitespace-nowrap">
+          <div className="flex items-center gap-2 text-amber-200 text-[10px] xl:text-xs font-bold whitespace-nowrap">
             <Crown size={15} className="shrink-0" />
             <span>معاً نحقق المزيد</span>
           </div>
-          <p className="text-[10px] leading-5 muted mt-1">كل جلسة تركيز تقربك من هدفك الكبير.</p>
+          <p className="text-[9px] leading-4 muted mt-1">كل جلسة تركيز تقربك من هدفك الكبير.</p>
         </Link>
 
         <div className="mt-auto pt-3 shrink-0">
-          <div className="rounded-2xl overflow-hidden h-24 scene-banner relative">
+          <div className="rounded-2xl overflow-hidden h-20 scene-banner relative">
             <div className="absolute inset-x-3 bottom-2">
-              <div className="text-xs font-bold">مساحة هادئة لعقل مبدع</div>
-              <div className="text-[10px] text-slate-300/70">ابدأ بخطوة صغيرة اليوم</div>
+              <div className="text-[10px] xl:text-xs font-bold">مساحة هادئة لعقل مبدع</div>
+              <div className="text-[9px] text-slate-300/70">ابدأ بخطوة صغيرة اليوم</div>
             </div>
           </div>
 

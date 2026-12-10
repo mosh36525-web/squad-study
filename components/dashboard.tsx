@@ -36,7 +36,7 @@ const WEEK_DAYS = [
   { day: 'الجمعة', num: '12', state: 'study' },
 ];
 function Panel({ children, className = '' }: { children: React.ReactNode; className?: string }) {
-  return <section className={`glass rounded-[18px] p-3.5 min-w-0 ${className}`}>
+  return <section className={`glass relative isolate overflow-hidden rounded-[18px] p-2.5 md:p-3 min-w-0 ${className}`}>
               <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-[26px] z-0">
                 <img
                   src="/images/navy-safe-area.png"
@@ -360,13 +360,13 @@ export function Dashboard({ data }: { data: DashboardData }) {
               {/* المؤقت الدائري الذهبي في المنتصف/اليمين */}
               <div className="flex flex-col items-center shrink-0 order-1 md:order-2">
                 <div
-                  className="relative w-44 h-44 xl:w-48 xl:h-48 rounded-full p-[8px] orb"
+                  className="relative w-36 h-36 xl:w-44 xl:h-44 rounded-full p-[8px] orb"
                   style={{
                     background: `conic-gradient(#f0bd65 ${timerPct}%,#182d3f ${timerPct}% 100%)`,
                   }}
                 >
                   <div className="rounded-full w-full h-full bg-[#091523] flex flex-col items-center justify-center border border-white/5">
-                    <div className="text-[36px] xl:text-[40px] font-extrabold tabular-nums leading-none text-slate-100">
+                    <div className="text-[32px] xl:text-[38px] font-extrabold tabular-nums leading-none text-slate-100">
                       {fmt(seconds)}
                     </div>
                     <div className="text-[10px] text-rose-400 mt-2 flex items-center gap-1">
@@ -488,7 +488,7 @@ export function Dashboard({ data }: { data: DashboardData }) {
         </Panel>
       </div>
       {/* الصف السفلي: لوحة الترتيب + أسئلة الشلة (SOS) + المخطط الدراسي + تحليلاتك */}
-      <div className="relative grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 min-w-0 mt-1 items-stretch rounded-2xl overflow-hidden">
+      <div className="relative grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 min-w-0 mt-1 items-stretch rounded-2xl overflow-hidden">
           <div className="pointer-events-none absolute inset-0 z-0">
             <img
               src="/images/bottom-row-bg.png"
