@@ -65,6 +65,7 @@ export function Dashboard({ data }: { data: DashboardData }) {
   const [asking, setAsking] = useState(false);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState('');
+  const [showGoalBanner, setShowGoalBanner] = useState(true);
   const [copiedAnswer, setCopiedAnswer] = useState(false);
 
   useEffect(() => {
