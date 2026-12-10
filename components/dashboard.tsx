@@ -1,5 +1,4 @@
 'use client';
-
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -26,9 +25,7 @@ import {
 } from 'lucide-react';
 import type { DashboardData } from '@/lib/types';
 import { createClient } from '@/lib/supabase/client';
-
 type AiTab = 'explain' | 'summary' | 'quiz';
-
 const WEEK_DAYS = [
   { day: 'السبت', num: '6', state: 'break' },
   { day: 'الأحد', num: '7', state: 'break' },
@@ -38,7 +35,6 @@ const WEEK_DAYS = [
   { day: 'الخميس', num: '11', state: 'study' },
   { day: 'الجمعة', num: '12', state: 'study' },
 ];
-
 function Panel({ children, className = '' }: { children: React.ReactNode; className?: string }) {
   return <section className={`glass rounded-[18px] p-3.5 min-w-0 ${className}`}>
               <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-[26px] z-0">
@@ -56,7 +52,6 @@ function Panel({ children, className = '' }: { children: React.ReactNode; classN
                 />
               </div>{children}</section>;
 }
-
 export function Dashboard({ data }: { data: DashboardData }) {
   const initialMinutes = data.todayMinutes > 0 && data.todayMinutes < 120 ? data.todayMinutes : 90;
   const [seconds, setSeconds] = useState(1500);
@@ -72,7 +67,6 @@ export function Dashboard({ data }: { data: DashboardData }) {
   const [notice, setNotice] = useState('');
   const [todayMinutes, setTodayMinutes] = useState(initialMinutes);
   const [xp, setXp] = useState(data.profile.xp || 2850);
-
   useEffect(() => {
     if (!running) return;
     const id = window.setInterval(() => {
@@ -102,17 +96,13 @@ export function Dashboard({ data }: { data: DashboardData }) {
     }, 1000);
     return () => window.clearInterval(id);
   }, [running, mode]);
-
   const fmt = (n: number) =>
     `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`;
-
   const timerPct =
     mode === 'pomodoro'
       ? Math.max(0, Math.min(100, ((1500 - seconds) / 1500) * 100))
       : Math.min(100, (seconds / 3600) * 100);
-
   const dailyPct = Math.min(100, Math.round((todayMinutes / 120) * 100));
-
   async function saveSession() {
     const minutes = Math.max(1, Math.floor((mode === 'pomodoro' ? 1500 - seconds : seconds) / 60));
     if (mode === 'pomodoro' && seconds === 1500) {
@@ -121,7 +111,6 @@ export function Dashboard({ data }: { data: DashboardData }) {
     }
     setSaving(true);
     setNotice('');
-
     let nextXp = xp + minutes * 2;
     const db = createClient();
     if (db) {
@@ -149,32 +138,27 @@ export function Dashboard({ data }: { data: DashboardData }) {
         await db.from('profiles').update({ xp: nextXp }).eq('id', user.id);
       }
     }
-
     setXp(nextXp);
     setTodayMinutes((v) => Math.min(120, v + minutes));
     setNotice(`تم حفظ جلسة ${minutes} دقيقة وإضافة +${minutes * 2} XP!`);
     setRunning(false);
     setSeconds(mode === 'pomodoro' ? 1500 : 0);
     setSaving(false);
-
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('squad-stats-updated', { detail: { xp: nextXp } }));
     }
   }
-
   async function askAI(e: React.FormEvent) {
     e.preventDefault();
     if (!message.trim()) return;
     setAsking(true);
     setAnswer('');
-
     const prefix =
       aiTab === 'explain'
         ? 'اشرح بأسلوب واضح ومبسط: '
         : aiTab === 'summary'
         ? 'لخص أهم القوانين والنقاط الرئيسية: '
         : 'ضع أسئلة اختبار تفاعلية قصيرة: ';
-
     try {
       const r = await fetch('/api/assistant', {
         method: 'POST',
@@ -189,23 +173,19 @@ export function Dashboard({ data }: { data: DashboardData }) {
       setAsking(false);
     }
   }
-
   const aiPrompts = [
     { label: 'اشرح لي هذا الموضوع', prompt: `اشرح لي درساً أساسياً في ${subject} بأمثلة واضحة` },
     { label: 'لخص لي أهم النقاط', prompt: `لخص لي أهم القوانين والأفكار في ${subject}` },
     { label: 'اختبر معلوماتي', prompt: `اختبر معلوماتي في ${subject} بثلاثة أسئلة قصيرة` },
   ];
-
   const studyHours = Math.max(18.5, Number((todayMinutes / 60).toFixed(1)));
   const topSubject = data.tasks[0]?.subject || subject;
   const topLeaders = data.leaderboard.slice(0, 3);
-
   return (
     <div dir="rtl" className="space-y-3 min-w-0">
       {/* شريط العبارة التحفيزية وهدف اليوم */}
       <div className="scene-banner rounded-[18px] border border-white/10 px-4 py-2.5 md:px-6 flex flex-col sm:flex-row items-center justify-between gap-3 relative overflow-hidden">
         <div className="absolute inset-0 grid-glow opacity-40 pointer-events-none" />
-
         <div className="relative flex items-center gap-2 min-w-0">
           <div
             className="w-11 h-11 rounded-full p-[3px] shrink-0"
@@ -224,7 +204,6 @@ export function Dashboard({ data }: { data: DashboardData }) {
             </div>
           </div>
         </div>
-
         <div className="relative flex items-center gap-2 min-w-0 text-center bg-gradient-to-l from-amber-300/12 via-teal-400/10 to-slate-900/70 border border-amber-300/20 shadow-[0_0_24px_rgba(56,232,214,0.08)]">
           <img
             src="/images/motto-banner-bg.png"
@@ -239,10 +218,8 @@ export function Dashboard({ data }: { data: DashboardData }) {
             &ldquo;كل دقيقة مذاكرة .. تقربك من أهدافك&rdquo;
           </span>
         </div>
-
         <div className="hidden sm:block w-24 shrink-0" />
       </div>
-
       {/* الصف الرئيسي: غرفتك الدراسية + مساعد AI */}
       <div className="grid grid-cols-1 lg:grid-cols-[1.55fr_1fr] gap-3 min-w-0 items-stretch">
         <Panel className="flex flex-col justify-between relative overflow-hidden">
@@ -252,7 +229,6 @@ export function Dashboard({ data }: { data: DashboardData }) {
                 <span className="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_10px_#34d399] shrink-0" />
                 <b className="text-sm whitespace-nowrap">غرفتك الدراسية</b>
               </div>
-
               <div className="flex rounded-full bg-black/35 p-1 text-[10px] shrink-0 border border-white/10">
                 <button
                   type="button"
@@ -286,7 +262,6 @@ export function Dashboard({ data }: { data: DashboardData }) {
                 </button>
               </div>
             </div>
-
             <div className="flex flex-col md:flex-row items-center justify-between gap-4">
               {/* أزرار الدقائق وزر التحكم */}
               <div className="flex-1 w-full min-w-0 space-y-2.5 order-2 md:order-1">
@@ -303,7 +278,6 @@ export function Dashboard({ data }: { data: DashboardData }) {
                     </button>
                   ))}
                 </div>
-
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
@@ -334,7 +308,6 @@ export function Dashboard({ data }: { data: DashboardData }) {
                     <span>{saving ? 'حفظ...' : 'حفظ'}</span>
                   </button>
                 </div>
-
                 <div className="grid grid-cols-3 gap-2">
                   <label className="rounded-xl bg-[#0b1827]/90 border border-white/10 p-2 min-w-0">
                     <div className="text-[9px] muted">المادة</div>
@@ -351,7 +324,6 @@ export function Dashboard({ data }: { data: DashboardData }) {
                       <option className="bg-slate-900">أخرى</option>
                     </select>
                   </label>
-
                   <div className="rounded-xl bg-[#0b1827]/90 border border-white/10 p-2 min-w-0">
                     <div className="text-[9px] muted">الحالة</div>
                     <div className="text-[11px] mt-0.5 flex gap-1.5 items-center min-w-0">
@@ -363,7 +335,6 @@ export function Dashboard({ data }: { data: DashboardData }) {
                       <span className="truncate font-semibold">أذاكر بتركيز</span>
                     </div>
                   </div>
-
                   <label className="rounded-xl bg-[#0b1827]/90 border border-white/10 p-2 min-w-0">
                     <div className="text-[9px] muted">الملخص</div>
                     <input
@@ -375,7 +346,6 @@ export function Dashboard({ data }: { data: DashboardData }) {
                   </label>
                 </div>
               </div>
-
               {/* المؤقت الدائري الذهبي في المنتصف/اليمين */}
               <div className="flex flex-col items-center shrink-0 order-1 md:order-2">
                 <div
@@ -400,7 +370,6 @@ export function Dashboard({ data }: { data: DashboardData }) {
               </div>
             </div>
           </div>
-
           {/* شريط تقدمك اليوم */}
           <div className="mt-3.5 pt-2.5 border-t border-white/5">
             <div className="flex items-center justify-between gap-3 text-xs">
@@ -408,14 +377,12 @@ export function Dashboard({ data }: { data: DashboardData }) {
                 <Target size={14} className="text-amber-300" />
                 <span>تقدمك اليوم</span>
               </span>
-
               <div className="flex-1 h-2.5 rounded-full bg-white/10 overflow-hidden">
                 <div
                   className="h-full rounded-full bg-gradient-to-l from-teal-300 to-emerald-500 transition-all"
                   style={{ width: `${dailyPct}%` }}
                 />
               </div>
-
               <b className="tabular-nums shrink-0">{dailyPct}%</b>
             </div>
             <div className="text-[10px] muted mt-1 tabular-nums flex items-center justify-between">
@@ -424,7 +391,6 @@ export function Dashboard({ data }: { data: DashboardData }) {
             </div>
           </div>
         </Panel>
-
         {/* مساعد AI */}
         <Panel className="relative overflow-hidden flex flex-col justify-between">
           <div>
@@ -455,7 +421,6 @@ export function Dashboard({ data }: { data: DashboardData }) {
                 ))}
               </div>
             </div>
-
             <div className="rounded-2xl bg-[#0e1d2f] border border-white/10 p-2.5 relative overflow-hidden">
               <div className="flex gap-2.5 items-center min-w-0">
                 <div className="w-11 h-11 rounded-2xl bg-[#091523] border border-amber-300/25 overflow-hidden grid place-items-center shadow-lg shrink-0">
@@ -473,7 +438,6 @@ export function Dashboard({ data }: { data: DashboardData }) {
                 </div>
               </div>
             </div>
-
             <div className="space-y-1.5 my-2">
               {aiPrompts.map((item) => (
                 <button
@@ -487,7 +451,6 @@ export function Dashboard({ data }: { data: DashboardData }) {
               ))}
             </div>
           </div>
-
           <div>
             <form onSubmit={askAI} className="flex gap-2 min-w-0">
               <input
@@ -505,7 +468,6 @@ export function Dashboard({ data }: { data: DashboardData }) {
                 {asking ? <Loader2 size={14} className="animate-spin" /> : <Send size={13} />}
               </button>
             </form>
-
             {answer && (
               <div className="mt-2 p-2 rounded-xl muted-panel text-xs leading-5 whitespace-pre-wrap max-h-24 overflow-auto">
                 {answer}
@@ -514,9 +476,19 @@ export function Dashboard({ data }: { data: DashboardData }) {
           </div>
         </Panel>
       </div>
-
       {/* الصف السفلي: لوحة الترتيب + أسئلة الشلة (SOS) + المخطط الدراسي + تحليلاتك */}
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 min-w-0 mt-1 items-stretch">
+      <div className="relative grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 min-w-0 mt-1 items-stretch rounded-2xl overflow-hidden">
+          <div className="pointer-events-none absolute inset-0 z-0">
+            <img
+              src="/images/bottom-row-bg.png"
+              alt=""
+              className="h-full w-full object-cover opacity-30 mix-blend-lighten"
+              onError={(e) => {
+                (e.currentTarget as HTMLImageElement).style.display = 'none';
+              }}
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#091523]/85 via-[#091523]/55 to-[#091523]/70" />
+          </div>
         {/* لوحة الترتيب */}
         <Panel className="flex flex-col justify-between">
           <div>
@@ -530,14 +502,15 @@ export function Dashboard({ data }: { data: DashboardData }) {
                 <ArrowLeft size={10} />
               </Link>
             </div>
-
             <div className="grid grid-cols-3 gap-1.5 text-center items-end pt-1">
-              {topLeaders.map((u, idx) => (
+              {topLeaders.map((u, idx) => {
+                const isFirst = idx === 0;
+                return (
                 <div
                   key={u.id}
                   className={`rounded-xl p-2 border min-w-0 ${
                     idx === 0
-                      ? 'bg-amber-300/10 border-amber-300/30 -mt-1'
+                      ? 'relative bg-amber-300/10 border-amber-300/30 -mt-1'
                       : 'bg-white/[0.02] border-white/5'
                   }`}
                 >
@@ -561,17 +534,27 @@ export function Dashboard({ data }: { data: DashboardData }) {
                         (e.currentTarget as HTMLImageElement).style.display = 'none';
                       }}
                     />
+                    {isFirst && (
+                      <img
+                        src="/images/leaderboard-crown.png"
+                        alt=""
+                        className="w-4 h-4 mx-auto mb-0.5 object-contain"
+                        onError={(e) => {
+                          (e.currentTarget as HTMLImageElement).style.display = 'none';
+                        }}
+                      />
+                    )}
                   </div>
                   <div className="text-[11px] font-bold truncate mt-1.5">{u.name}</div>
                   <div className="text-[10px] gold-text font-extrabold tabular-nums truncate">
                     {(u.xp / 1000).toFixed(1)}K XP
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         </Panel>
-
         {/* أسئلة الشلة (SOS) */}
         <Panel className="flex flex-col justify-between">
           <div>
@@ -584,7 +567,6 @@ export function Dashboard({ data }: { data: DashboardData }) {
                 عرض الكل
               </Link>
             </div>
-
             <div className="space-y-1.5">
               <div className="rounded-xl bg-[#0b1827]/85 border border-white/5 p-2">
                 <div className="flex items-center justify-between gap-2">
@@ -602,7 +584,6 @@ export function Dashboard({ data }: { data: DashboardData }) {
               </div>
             </div>
           </div>
-
           <Link
             href="/groups"
             prefetch={true}
@@ -611,7 +592,6 @@ export function Dashboard({ data }: { data: DashboardData }) {
             + اطرح سؤالاً جديداً
           </Link>
         </Panel>
-
         {/* المخطط الدراسي */}
         <Panel className="flex flex-col justify-between">
           <div>
@@ -624,7 +604,6 @@ export function Dashboard({ data }: { data: DashboardData }) {
                 ديسمبر 2026
               </Link>
             </div>
-
             <div className="grid grid-cols-7 gap-1 text-center">
               {WEEK_DAYS.map((d) => (
                 <div key={d.day} className="rounded-lg bg-white/[0.03] py-1 px-0.5">
@@ -642,7 +621,6 @@ export function Dashboard({ data }: { data: DashboardData }) {
               ))}
             </div>
           </div>
-
           <div className="flex items-center justify-between text-[10px] muted px-1 pt-2 border-t border-white/5">
             <span className="inline-flex items-center gap-1">
               <i className="w-2 h-2 rounded-full bg-amber-300 inline-block" /> مذاكرة
@@ -652,7 +630,6 @@ export function Dashboard({ data }: { data: DashboardData }) {
             </span>
           </div>
         </Panel>
-
         {/* تحليلاتك */}
         <Panel className="flex flex-col justify-between">
           <div className="flex justify-between items-center gap-2 mb-2">
@@ -662,7 +639,6 @@ export function Dashboard({ data }: { data: DashboardData }) {
             </b>
             <span className="text-[10px] muted whitespace-nowrap">هذا الأسبوع</span>
           </div>
-
           <div className="flex items-center gap-3">
             <div
               className="w-14 h-14 rounded-full p-[4px] shrink-0"
@@ -675,7 +651,6 @@ export function Dashboard({ data }: { data: DashboardData }) {
                 <span className="text-[8px] muted">الالتزام</span>
               </div>
             </div>
-
             <div className="flex-1 min-w-0 space-y-1 text-[10px]">
               <div className="flex items-center justify-between gap-1">
                 <span className="muted inline-flex items-center gap-1 truncate">
