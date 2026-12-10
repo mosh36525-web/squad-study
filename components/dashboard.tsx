@@ -91,6 +91,16 @@ export function Dashboard({ data }: { data: DashboardData }) {
     }
   }, [subject, summaryNote]);
 
+  const [addedToSummary, setAddedToSummary] = useState(false);
+
+  function handleUseAnswerInSummary() {
+    if (!answer.trim()) return;
+    const compact = answer.replace(/\s+/g, ' ').trim().slice(0, 120);
+    setSummaryNote(compact);
+    setAddedToSummary(true);
+    window.setTimeout(() => setAddedToSummary(false), 2000);
+  }
+
   async function handleCopyAnswer() {
     if (!answer) return;
     try {
@@ -516,15 +526,31 @@ export function Dashboard({ data }: { data: DashboardData }) {
             </form>
             {answer && (
               <div className="mt-2 p-2.5 rounded-xl bg-[#071320]/95 border border-white/15 text-xs text-slate-100 leading-5 max-h-28 overflow-auto">
-                <div className="flex items-center justify-between gap-2 mb-1.5 pb-1 border-b border-white/10">
+                <div className="flex flex-wrap items-center justify-between gap-1.5 mb-1.5 pb-1 border-b border-white/10">
                   <span className="text-[10px] text-amber-200/90 font-bold">رد المساعد</span>
-                  <button
-                    type="button"
-                    onClick={handleCopyAnswer}
-                    className="rounded-lg bg-white/5 hover:bg-white/10 border border-white/15 px-2 py-0.5 text-[10px] font-bold text-slate-100 transition-colors"
-                  >
-                    {copiedAnswer ? 'تم النسخ ✓' : 'نسخ'}
-                  </button>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={handleUseAnswerInSummary}
+                      className="rounded-lg bg-amber-300/10 hover:bg-amber-300/20 border border-amber-300/30 px-2 py-0.5 text-[10px] font-bold text-amber-200 transition-colors"
+                    >
+                      {addedToSummary ? 'أُضيف للملخص ✓' : 'إضافة للملخص'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleCopyAnswer}
+                      className="rounded-lg bg-white/5 hover:bg-white/10 border border-white/15 px-2 py-0.5 text-[10px] font-bold text-slate-100 transition-colors"
+                    >
+                      {copiedAnswer ? 'تم النسخ ✓' : 'نسخ'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setAnswer('')}
+                      className="rounded-lg bg-white/5 hover:bg-rose-500/15 border border-white/10 hover:border-rose-400/30 px-2 py-0.5 text-[10px] font-bold text-slate-300 hover:text-rose-200 transition-colors"
+                    >
+                      مسح
+                    </button>
+                  </div>
                 </div>
                 <div className="whitespace-pre-wrap">{answer}</div>
               </div>
