@@ -467,19 +467,19 @@ export function Dashboard({ data }: { data: DashboardData }) {
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
                 placeholder="اكتب سؤالك هنا..."
-                className="min-w-0 flex-1 rounded-xl bg-black/30 border border-white/10 px-3 py-1.5 text-xs outline-none focus:border-teal-400/50"
+                className="min-w-0 flex-1 min-h-[38px] rounded-xl bg-[#071320] border border-white/20 px-3 py-2 text-xs text-white placeholder:text-slate-400 outline-none focus:border-amber-300/60 transition-colors"
               />
               <button
                 type="submit"
                 disabled={asking}
                 aria-label="إرسال"
-                className="w-9 shrink-0 rounded-xl gold-button grid place-items-center"
+                className="w-10 min-h-[38px] shrink-0 rounded-xl bg-gradient-to-r from-[#f7d58b] via-[#e8b45a] to-[#cfa047] text-slate-950 border border-amber-200/80 shadow-[0_4px_16px_rgba(232,180,90,0.3)] hover:brightness-105 transition-all grid place-items-center"
               >
                 {asking ? <Loader2 size={14} className="animate-spin" /> : <Send size={13} />}
               </button>
             </form>
             {answer && (
-              <div className="mt-2 p-2 rounded-xl muted-panel text-xs leading-5 whitespace-pre-wrap max-h-24 overflow-auto">
+              <div className="mt-2 p-2.5 rounded-xl bg-[#071320]/95 border border-white/15 text-xs text-slate-100 leading-5 whitespace-pre-wrap max-h-28 overflow-auto">
                 {answer}
               </div>
             )}
