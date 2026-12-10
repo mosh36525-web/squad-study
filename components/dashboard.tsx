@@ -227,12 +227,12 @@ export function Dashboard({ data }: { data: DashboardData }) {
             <img
               src="/images/study-room-art.png"
               alt=""
-              className="h-full w-full object-cover object-left opacity-40"
+              className="h-full w-full object-cover object-left opacity-25"
               onError={(e) => {
                 (e.currentTarget as HTMLImageElement).style.display = 'none';
               }}
             />
-            <div className="absolute inset-0 bg-gradient-to-l from-[#091523]/90 via-[#091523]/72 to-[#091523]/38" />
+            <div className="absolute inset-0 bg-gradient-to-l from-[#091523]/95 via-[#091523]/85 to-[#091523]/60" />
           </div>
           <div>
             <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
