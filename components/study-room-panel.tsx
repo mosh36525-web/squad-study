@@ -13,6 +13,8 @@ import {
   Trophy,
   Sparkles,
   CheckCircle2,
+  Coffee,
+  Headphones,
 } from 'lucide-react';
 import type { DashboardData } from '@/lib/types';
 import { createClient } from '@/lib/supabase/client';
@@ -41,6 +43,8 @@ export function StudyRoomPanel({ data }: { data: DashboardData }) {
   const [seconds, setSeconds] = useState(25 * 60);
   const [running, setRunning] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(true);
+  const [ambientOn, setAmbientOn] = useState(false);
+  const [completedFocusAlert, setCompletedFocusAlert] = useState(false);
   const [subject, setSubject] = useState('الرياضيات');
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
@@ -48,19 +52,30 @@ export function StudyRoomPanel({ data }: { data: DashboardData }) {
   const [todayMinutes, setTodayMinutes] = useState(data.todayMinutes);
   const [xp, setXp] = useState(data.profile.xp || 0);
   const [recentSessions, setRecentSessions] = useState<
-    Array<{ id: string; subject: string; duration_minutes: number; session_type: string }>
+    Array<{ id: string; rawSubject: string; label: string; duration_minutes: number; session_type: string }>
   >([]);
 
   const audioCtxRef = useRef<AudioContext | null>(null);
+  const ambientNodesRef = useRef<{ stop: () => void } | null>(null);
+
+  function ensureAudioContext(): AudioContext | null {
+    if (typeof window === 'undefined') return null;
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return null;
+    if (!audioCtxRef.current) audioCtxRef.current = new AudioCtx();
+    if (audioCtxRef.current.state === 'suspended') {
+      audioCtxRef.current.resume().catch(() => {});
+    }
+    return audioCtxRef.current;
+  }
 
   function playGentleChime() {
-    if (!soundEnabled || typeof window === 'undefined') return;
+    if (!soundEnabled) return;
     try {
-      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      if (!AudioCtx) return;
-      if (!audioCtxRef.current) audioCtxRef.current = new AudioCtx();
-      const ctx = audioCtxRef.current;
-      if (ctx.state === 'suspended') ctx.resume();
+      const ctx = ensureAudioContext();
+      if (!ctx) return;
 
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
@@ -82,23 +97,91 @@ export function StudyRoomPanel({ data }: { data: DashboardData }) {
   }
 
   useEffect(() => {
+    if (!ambientOn) {
+      if (ambientNodesRef.current) {
+        ambientNodesRef.current.stop();
+        ambientNodesRef.current = null;
+      }
+      return;
+    }
+
+    try {
+      const ctx = ensureAudioContext();
+      if (!ctx) return;
+      const bufferSize = ctx.sampleRate * 2;
+      const noiseBuffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+      const output = noiseBuffer.getChannelData(0);
+      let lastOut = 0.0;
+      for (let i = 0; i < bufferSize; i++) {
+        const white = Math.random() * 2 - 1;
+        output[i] = (lastOut + 0.02 * white) / 1.02;
+        lastOut = output[i];
+        output[i] *= 0.14;
+      }
+
+      const source = ctx.createBufferSource();
+      source.buffer = noiseBuffer;
+      source.loop = true;
+
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = 420;
+
+      const gain = ctx.createGain();
+      gain.gain.value = 0.18;
+
+      source.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      source.start();
+
+      ambientNodesRef.current = {
+        stop: () => {
+          try {
+            source.stop();
+            source.disconnect();
+          } catch {
+            // تجاهل عند الإيقاف
+          }
+        },
+      };
+    } catch {
+      setAmbientOn(false);
+    }
+
+    return () => {
+      if (ambientNodesRef.current) {
+        ambientNodesRef.current.stop();
+        ambientNodesRef.current = null;
+      }
+    };
+  }, [ambientOn]);
+
+  useEffect(() => {
     if (!running) return;
     const id = window.setInterval(() => {
       setSeconds((prev) => {
         if (mode === 'pomodoro' && prev <= 1) {
           setRunning(false);
           playGentleChime();
-          setStatusMsg('انتهى وقت الجلسة! يمكنك حفظها الآن أو أخذ استراحة قصيرة.');
+          const isBreak = initialSeconds <= 10 * 60;
+          setCompletedFocusAlert(!isBreak);
+          setStatusMsg(
+            isBreak
+              ? 'انتهت الاستراحة! يمكنك العودة لجلسة تركيز جديدة.'
+              : 'انتهى وقت جلسة التركيز! احفظ نقاطك أو ابدأ استراحة قصيرة.'
+          );
           return 0;
         }
         return mode === 'pomodoro' ? prev - 1 : prev + 1;
       });
     }, 1000);
     return () => window.clearInterval(id);
-  }, [running, mode, soundEnabled]);
+  }, [running, mode, initialSeconds, soundEnabled]);
 
   function selectPreset(preset: (typeof PRESETS)[number]) {
     setRunning(false);
+    setCompletedFocusAlert(false);
     setMode(preset.mode);
     setInitialSeconds(preset.seconds);
     setSeconds(preset.seconds);
@@ -107,10 +190,21 @@ export function StudyRoomPanel({ data }: { data: DashboardData }) {
 
   function switchToStopwatch() {
     setRunning(false);
+    setCompletedFocusAlert(false);
     setMode('stopwatch');
     setInitialSeconds(0);
     setSeconds(0);
     setStatusMsg('');
+  }
+
+  function startRecommendedBreak() {
+    const breakSeconds = initialSeconds >= 45 * 60 ? 10 * 60 : 5 * 60;
+    setCompletedFocusAlert(false);
+    setMode('pomodoro');
+    setInitialSeconds(breakSeconds);
+    setSeconds(breakSeconds);
+    setRunning(true);
+    setStatusMsg(`بدأت استراحة ${breakSeconds / 60} دقائق — خذ نفسًا هادئًا.`);
   }
 
   const fmt = (n: number) =>
@@ -160,11 +254,12 @@ export function StudyRoomPanel({ data }: { data: DashboardData }) {
     setRecentSessions((prev) => [
       {
         id: crypto.randomUUID(),
-        subject: note.trim() ? `${subject} — ${note.trim()}` : subject,
+        rawSubject: subject,
+        label: note.trim() ? `${subject} — ${note.trim()}` : subject,
         duration_minutes: minutes,
         session_type: mode,
       },
-      ...prev.slice(0, 4),
+      ...prev.slice(0, 5),
     ]);
     setRunning(false);
     setSeconds(mode === 'pomodoro' ? initialSeconds : 0);
@@ -172,6 +267,11 @@ export function StudyRoomPanel({ data }: { data: DashboardData }) {
     setSaving(false);
     setStatusMsg(`تم حفظ جلسة ${minutes} دقيقة وحصلت على +${earnedXp} XP!`);
   }
+
+  const subjectTotals = recentSessions.reduce<Record<string, number>>((acc, item) => {
+    acc[item.rawSubject] = (acc[item.rawSubject] || 0) + item.duration_minutes;
+    return acc;
+  }, {});
 
   return (
     <div className="space-y-4 min-w-0">
@@ -209,24 +309,40 @@ export function StudyRoomPanel({ data }: { data: DashboardData }) {
               </button>
             </div>
 
-            <button
-              type="button"
-              onClick={() => setSoundEnabled((s) => !s)}
-              className="px-3 py-1.5 rounded-full text-xs soft-border flex items-center gap-1.5 whitespace-nowrap shrink-0"
-              aria-label="تبديل صوت التنبيه"
-            >
-              {soundEnabled ? (
-                <>
-                  <Volume2 size={14} className="text-teal-300" />
-                  <span>الصوت مفعل</span>
-                </>
-              ) : (
-                <>
-                  <VolumeX size={14} className="text-slate-400" />
-                  <span>الصوت مكتوم</span>
-                </>
-              )}
-            </button>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => setAmbientOn((a) => !a)}
+                className={`px-3 py-1.5 rounded-full text-xs flex items-center gap-1.5 whitespace-nowrap transition-colors border ${
+                  ambientOn
+                    ? 'bg-teal-400/15 text-teal-200 border-teal-300/30'
+                    : 'soft-border text-slate-300'
+                }`}
+                aria-label="تبديل الصوت الهادئ للخلفية"
+              >
+                <Headphones size={14} />
+                <span>{ambientOn ? 'صوت هادئ يعمل' : 'صوت خلفية'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setSoundEnabled((s) => !s)}
+                className="px-3 py-1.5 rounded-full text-xs soft-border flex items-center gap-1.5 whitespace-nowrap"
+                aria-label="تبديل صوت التنبيه"
+              >
+                {soundEnabled ? (
+                  <>
+                    <Volume2 size={14} className="text-teal-300" />
+                    <span>التنبيه مفعل</span>
+                  </>
+                ) : (
+                  <>
+                    <VolumeX size={14} className="text-slate-400" />
+                    <span>مكتوم</span>
+                  </>
+                )}
+              </button>
+            </div>
           </div>
 
           <div className="flex flex-col md:flex-row items-center gap-6 md:gap-8">
@@ -277,6 +393,7 @@ export function StudyRoomPanel({ data }: { data: DashboardData }) {
                   aria-label="إعادة ضبط المؤقت"
                   onClick={() => {
                     setRunning(false);
+                    setCompletedFocusAlert(false);
                     setSeconds(mode === 'pomodoro' ? initialSeconds : 0);
                   }}
                   className="px-3.5 rounded-xl soft-border shrink-0"
@@ -294,6 +411,19 @@ export function StudyRoomPanel({ data }: { data: DashboardData }) {
                 <Save size={14} />
                 <span>{saving ? 'جارٍ حفظ الجلسة...' : 'إنهاء الجلسة وحفظ النقاط'}</span>
               </button>
+
+              {completedFocusAlert && (
+                <button
+                  type="button"
+                  onClick={startRecommendedBreak}
+                  className="w-full rounded-xl py-2.5 text-xs font-bold text-amber-200 border border-amber-300/30 bg-amber-300/15 hover:bg-amber-300/20 flex items-center justify-center gap-2 whitespace-nowrap transition-colors"
+                >
+                  <Coffee size={14} />
+                  <span>
+                    ابدأ استراحة {initialSeconds >= 45 * 60 ? '10 دقائق' : '5 دقائق'} الآن
+                  </span>
+                </button>
+              )}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
                 <label className="rounded-xl muted-panel p-2.5 min-w-0">
@@ -363,6 +493,19 @@ export function StudyRoomPanel({ data }: { data: DashboardData }) {
               </div>
             </div>
 
+            {Object.keys(subjectTotals).length > 0 && (
+              <div className="flex flex-wrap gap-1.5 mb-3">
+                {Object.entries(subjectTotals).map(([sub, mins]) => (
+                  <span
+                    key={sub}
+                    className="px-2.5 py-1 rounded-full text-[10px] bg-teal-400/10 text-teal-200 border border-teal-300/15 tabular-nums"
+                  >
+                    {sub}: {mins} د
+                  </span>
+                ))}
+              </div>
+            )}
+
             <div className="text-xs font-bold text-slate-200 mb-2">الجلسات المحفوظة في هذه الجلسة</div>
             {recentSessions.length === 0 ? (
               <div className="rounded-2xl border border-white/5 bg-black/15 p-4 text-xs muted leading-6">
@@ -377,7 +520,7 @@ export function StudyRoomPanel({ data }: { data: DashboardData }) {
                   >
                     <span className="flex items-center gap-2 min-w-0 truncate">
                       <CheckCircle2 size={14} className="text-emerald-400 shrink-0" />
-                      <span className="truncate">{item.subject}</span>
+                      <span className="truncate">{item.label}</span>
                     </span>
                     <span className="text-amber-200 font-bold tabular-nums whitespace-nowrap shrink-0">
                       {item.duration_minutes} د (+{item.duration_minutes * 2} XP)
