@@ -39,7 +39,7 @@ const WEEK_DAYS = [
 ];
 
 function Panel({ children, className = '' }: { children: React.ReactNode; className?: string }) {
-  return <section className={`glass rounded-[20px] p-4 min-w-0 ${className}`}>{children}</section>;
+  return <section className={`glass rounded-[18px] p-3.5 min-w-0 ${className}`}>{children}</section>;
 }
 
 export function Dashboard({ data }: { data: DashboardData }) {
@@ -169,16 +169,16 @@ export function Dashboard({ data }: { data: DashboardData }) {
   const topSubject = data.tasks[0]?.subject || subject;
 
   return (
-    <div dir="rtl" className="space-y-3.5 min-w-0">
+    <div dir="rtl" className="space-y-3 min-w-0">
       {/* شريط العبارة التحفيزية وهدف اليوم */}
-      <div className="scene-banner rounded-[18px] border border-white/10 px-4 py-3 md:px-6 flex flex-col sm:flex-row items-center justify-between gap-3 relative overflow-hidden">
+      <div className="scene-banner rounded-[16px] border border-white/10 px-4 py-2.5 md:px-5 flex flex-col sm:flex-row items-center justify-between gap-3 relative overflow-hidden">
         <div className="absolute inset-0 grid-glow opacity-45 pointer-events-none" />
 
-        <div className="hidden sm:block w-28 shrink-0" />
+        <div className="hidden sm:block w-24 shrink-0" />
 
         <div className="relative flex items-center gap-2 min-w-0 text-center">
-          <Sparkles size={16} className="text-amber-300 shrink-0" />
-          <span className="font-bold text-sm text-slate-100 truncate">
+          <Sparkles size={15} className="text-amber-300 shrink-0" />
+          <span className="font-bold text-xs md:text-sm text-slate-100 truncate">
             &ldquo;كل دقيقة مذاكرة .. تقربك من أهدافك&rdquo;
           </span>
         </div>
@@ -186,12 +186,12 @@ export function Dashboard({ data }: { data: DashboardData }) {
         <div className="relative flex items-center gap-2.5 shrink-0">
           <div className="text-right">
             <div className="text-[10px] muted whitespace-nowrap">هدفك اليومي</div>
-            <div className="text-base font-extrabold tabular-nums whitespace-nowrap leading-tight">
-              120 <span className="text-[11px] muted font-normal">دقيقة</span>
+            <div className="text-sm font-extrabold tabular-nums whitespace-nowrap leading-tight">
+              120 <span className="text-[10px] muted font-normal">دقيقة</span>
             </div>
           </div>
           <div
-            className="w-11 h-11 rounded-full p-[3.5px] shrink-0"
+            className="w-10 h-10 rounded-full p-[3px] shrink-0"
             style={{
               background: `conic-gradient(#35d6b6 0 ${dailyPct}%,#24384a ${dailyPct}% 100%)`,
             }}
@@ -203,11 +203,11 @@ export function Dashboard({ data }: { data: DashboardData }) {
         </div>
       </div>
 
-      {/* الصف الرئيسي: غرفتك الدراسية + مساعد AI جنباً إلى جنب على الديسكتوب */}
-      <div className="grid grid-cols-1 lg:grid-cols-[1.48fr_1fr] gap-3.5 min-w-0 items-stretch">
+      {/* الصف الرئيسي: غرفتك الدراسية + مساعد AI جنباً إلى جنب */}
+      <div className="grid grid-cols-1 lg:grid-cols-[1.52fr_1fr] gap-3 min-w-0 items-stretch">
         <Panel className="flex flex-col justify-between">
           <div>
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
               <div className="flex items-center gap-2 min-w-0">
                 <span className="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_10px_#34d399] shrink-0" />
                 <b className="text-sm whitespace-nowrap">غرفتك الدراسية</b>
@@ -247,32 +247,32 @@ export function Dashboard({ data }: { data: DashboardData }) {
               </div>
             </div>
 
-            <div className="flex flex-col md:flex-row items-center gap-4 md:gap-5">
+            <div className="flex flex-col md:flex-row items-center gap-4">
               {/* المؤقت الدائري */}
               <div
-                className="relative w-44 h-44 xl:w-48 xl:h-48 shrink-0 rounded-full p-[7px] orb"
+                className="relative w-40 h-40 xl:w-44 xl:h-44 shrink-0 rounded-full p-[6px] orb"
                 style={{
                   background: `conic-gradient(#f0bd65 ${timerPct}%,#1b3444 ${timerPct}% 100%)`,
                 }}
               >
                 <div className="rounded-full w-full h-full bg-[#0b1725] flex flex-col items-center justify-center border border-white/5">
-                  <div className="text-[11px] text-emerald-300 mb-1">
+                  <div className="text-[10px] text-emerald-300 mb-1">
                     {mode === 'pomodoro' ? 'جلسة تركيز' : 'ساعة الإيقاف'}
                   </div>
-                  <div className="text-[34px] xl:text-[38px] font-extrabold tabular-nums leading-none">
+                  <div className="text-[32px] xl:text-[36px] font-extrabold tabular-nums leading-none">
                     {fmt(seconds)}
                   </div>
-                  <div className="text-[10px] muted mt-2">
+                  <div className="text-[10px] muted mt-1.5">
                     {mode === 'pomodoro' ? '● Pomodoro' : '● Stopwatch'}
                   </div>
                 </div>
-                <div className="absolute top-3.5 right-1/2 translate-x-1/2 w-5 h-5 rounded-full bg-amber-300 text-slate-900 grid place-items-center">
+                <div className="absolute top-3 right-1/2 translate-x-1/2 w-5 h-5 rounded-full bg-amber-300 text-slate-900 grid place-items-center">
                   {running ? <Pause size={10} /> : <Timer size={10} />}
                 </div>
               </div>
 
               {/* أزرار الدقائق والتحكم والحقول */}
-              <div className="flex-1 w-full min-w-0 space-y-2.5">
+              <div className="flex-1 w-full min-w-0 space-y-2">
                 <div className="grid grid-cols-3 gap-2">
                   {[5, 10, 15].map((n) => (
                     <button
@@ -291,7 +291,7 @@ export function Dashboard({ data }: { data: DashboardData }) {
                   <button
                     type="button"
                     onClick={() => setRunning(!running)}
-                    className="flex-1 rounded-xl gold-button py-2.5 flex items-center justify-center gap-2 text-xs font-bold whitespace-nowrap"
+                    className="flex-1 rounded-xl gold-button py-2 flex items-center justify-center gap-1.5 text-xs font-bold whitespace-nowrap"
                   >
                     {running ? <Pause size={14} className="shrink-0" /> : <Play size={14} className="shrink-0" />}
                     <span>{running ? 'إيقاف مؤقت' : 'ابدأ التركيز'}</span>
@@ -305,7 +305,7 @@ export function Dashboard({ data }: { data: DashboardData }) {
                     }}
                     className="px-2.5 rounded-xl soft-border shrink-0"
                   >
-                    <RotateCcw size={14} />
+                    <RotateCcw size={13} />
                   </button>
                   <button
                     type="button"
@@ -361,10 +361,10 @@ export function Dashboard({ data }: { data: DashboardData }) {
             </div>
           </div>
 
-          <div className="mt-3.5 pt-3 border-t border-white/5">
-            <div className="flex justify-between text-xs mb-1.5">
+          <div className="mt-3 pt-2.5 border-t border-white/5">
+            <div className="flex justify-between text-xs mb-1">
               <span className="flex items-center gap-1.5">
-                <Target size={14} className="text-amber-300 shrink-0" />
+                <Target size={13} className="text-amber-300 shrink-0" />
                 <span>تقدمك اليوم</span>
               </span>
               <b className="tabular-nums">{dailyPct}%</b>
@@ -378,16 +378,16 @@ export function Dashboard({ data }: { data: DashboardData }) {
             <div className="text-[10px] muted mt-1 tabular-nums">
               أنجزت {todayMinutes} من 120 دقيقة · {xp.toLocaleString('ar')} XP
             </div>
-            {notice && <div className="mt-1.5 text-xs text-amber-200">{notice}</div>}
+            {notice && <div className="mt-1 text-xs text-amber-200">{notice}</div>}
           </div>
         </Panel>
 
         {/* مساعد AI */}
         <Panel className="relative overflow-hidden flex flex-col justify-between">
           <div>
-            <div className="flex flex-wrap justify-between items-center gap-1.5 mb-2.5">
+            <div className="flex flex-wrap justify-between items-center gap-1.5 mb-2">
               <b className="flex gap-1.5 items-center text-sm whitespace-nowrap">
-                <Sparkles size={16} className="text-amber-300 shrink-0" />
+                <Sparkles size={15} className="text-amber-300 shrink-0" />
                 <span>مساعد AI</span>
               </b>
               <div className="flex gap-1 text-[10px] shrink-0">
@@ -400,7 +400,7 @@ export function Dashboard({ data }: { data: DashboardData }) {
                     key={id}
                     type="button"
                     onClick={() => setAiTab(id as AiTab)}
-                    className={`px-2 py-1 rounded-lg inline-flex items-center gap-1 whitespace-nowrap transition-colors ${
+                    className={`px-2 py-0.5 rounded-lg inline-flex items-center gap-1 whitespace-nowrap transition-colors ${
                       aiTab === id
                         ? 'bg-white/10 text-amber-200 border border-white/15'
                         : 'text-slate-400 hover:text-slate-200'
@@ -415,19 +415,19 @@ export function Dashboard({ data }: { data: DashboardData }) {
 
             <div className="rounded-2xl bg-[#101f31] border border-white/5 p-2.5 relative overflow-hidden">
               <div className="flex gap-2.5 items-center min-w-0">
-                <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-cyan-200 to-blue-700 grid place-items-center text-slate-950 shadow-lg shrink-0">
-                  <Brain size={20} />
+                <div className="w-9 h-9 rounded-2xl bg-gradient-to-br from-cyan-200 to-blue-700 grid place-items-center text-slate-950 shadow-lg shrink-0">
+                  <Brain size={19} />
                 </div>
                 <div className="min-w-0">
                   <b className="text-xs">مرحباً بك يا صديقي! ✨</b>
-                  <p className="text-[11px] text-slate-300 leading-5">
+                  <p className="text-[11px] text-slate-300 leading-4 mt-0.5">
                     كيف يمكنني مساعدتك اليوم؟
                   </p>
                 </div>
               </div>
             </div>
 
-            <div className="space-y-1.5 my-2.5">
+            <div className="space-y-1.5 my-2">
               {aiPrompts.map((item) => (
                 <button
                   key={item.label}
@@ -447,20 +447,20 @@ export function Dashboard({ data }: { data: DashboardData }) {
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
                 placeholder="اكتب سؤالك هنا..."
-                className="min-w-0 flex-1 rounded-xl bg-black/25 border border-white/10 px-3 py-2 text-xs outline-none focus:border-teal-400/50"
+                className="min-w-0 flex-1 rounded-xl bg-black/25 border border-white/10 px-3 py-1.5 text-xs outline-none focus:border-teal-400/50"
               />
               <button
                 type="submit"
                 disabled={asking}
                 aria-label="إرسال"
-                className="w-10 shrink-0 rounded-xl gold-button grid place-items-center"
+                className="w-9 shrink-0 rounded-xl gold-button grid place-items-center"
               >
-                {asking ? <Loader2 size={15} className="animate-spin" /> : <Send size={14} />}
+                {asking ? <Loader2 size={14} className="animate-spin" /> : <Send size={13} />}
               </button>
             </form>
 
             {answer && (
-              <div className="mt-2 p-2.5 rounded-xl muted-panel text-xs leading-5 whitespace-pre-wrap max-h-32 overflow-auto">
+              <div className="mt-2 p-2 rounded-xl muted-panel text-xs leading-5 whitespace-pre-wrap max-h-24 overflow-auto">
                 {answer}
               </div>
             )}
@@ -469,23 +469,23 @@ export function Dashboard({ data }: { data: DashboardData }) {
       </div>
 
       {/* الصف السفلي: لوحة الترتيب + أسئلة الشلة (SOS) + المخطط الدراسي والتحليلات */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-3.5 min-w-0">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 min-w-0">
         <Panel>
-          <div className="flex justify-between items-center gap-2 mb-3">
+          <div className="flex justify-between items-center gap-2 mb-2">
             <b className="flex items-center gap-1.5 text-xs font-extrabold whitespace-nowrap">
-              <Trophy size={15} className="text-amber-300 shrink-0" />
+              <Trophy size={14} className="text-amber-300 shrink-0" />
               <span>لوحة الترتيب</span>
             </b>
             <Link href="/leaderboard" prefetch={true} className="text-[10px] text-amber-200 whitespace-nowrap shrink-0">
               الأسبوع الحالي <ArrowUpLeft size={11} className="inline" />
             </Link>
           </div>
-          <div className="space-y-2">
+          <div className="space-y-1.5">
             {data.leaderboard.slice(0, 3).map((u, i) => (
-              <div key={u.id} className="flex items-center gap-2.5 min-w-0 rounded-xl bg-white/[0.02] p-1.5">
-                <span className="text-[11px] muted w-4 tabular-nums shrink-0">{u.rank}</span>
+              <div key={u.id} className="flex items-center gap-2 min-w-0 rounded-xl bg-white/[0.02] p-1.5">
+                <span className="text-[11px] muted w-3.5 tabular-nums shrink-0">{u.rank}</span>
                 <div
-                  className={`w-8 h-8 rounded-full grid place-items-center text-xs font-bold shrink-0 ${
+                  className={`w-7 h-7 rounded-full grid place-items-center text-xs font-bold shrink-0 ${
                     i === 0 ? 'bg-amber-300/20 text-amber-200' : 'bg-slate-700'
                   }`}
                 >
@@ -505,9 +505,9 @@ export function Dashboard({ data }: { data: DashboardData }) {
 
         <Panel className="flex flex-col justify-between">
           <div>
-            <div className="flex justify-between items-center gap-2 mb-2.5">
+            <div className="flex justify-between items-center gap-2 mb-2">
               <b className="flex items-center gap-1.5 text-xs font-extrabold whitespace-nowrap">
-                <MessageSquarePlus size={15} className="text-amber-300 shrink-0" />
+                <MessageSquarePlus size={14} className="text-amber-300 shrink-0" />
                 <span>أسئلة الشلة (SOS)</span>
               </b>
               <Link href="/groups" prefetch={true} className="text-[10px] text-amber-200 whitespace-nowrap shrink-0">
@@ -515,15 +515,15 @@ export function Dashboard({ data }: { data: DashboardData }) {
               </Link>
             </div>
 
-            <div className="space-y-2">
-              <div className="rounded-xl muted-panel p-2.5">
+            <div className="space-y-1.5">
+              <div className="rounded-xl muted-panel p-2">
                 <div className="text-xs font-semibold truncate">ممكن شرح قاعدة المشتقات؟</div>
                 <div className="text-[10px] muted mt-0.5 flex items-center justify-between gap-2">
                   <span>رياضيات · منذ 12 دقيقة</span>
                   <span className="text-teal-300">2 رد</span>
                 </div>
               </div>
-              <div className="rounded-xl muted-panel p-2.5">
+              <div className="rounded-xl muted-panel p-2">
                 <div className="text-xs font-semibold truncate">أي المراجع أفضل للمذاكرة؟</div>
                 <div className="text-[10px] muted mt-0.5 flex items-center justify-between gap-2">
                   <span>فيزياء · منذ 12 دقيقة</span>
@@ -536,7 +536,7 @@ export function Dashboard({ data }: { data: DashboardData }) {
           <Link
             href="/groups"
             prefetch={true}
-            className="mt-2.5 block text-center rounded-xl gold-button py-2 text-xs whitespace-nowrap"
+            className="mt-2 block text-center rounded-xl gold-button py-1.5 text-xs whitespace-nowrap"
           >
             + اطرح سؤالاً جديداً
           </Link>
@@ -544,9 +544,9 @@ export function Dashboard({ data }: { data: DashboardData }) {
 
         <Panel className="flex flex-col justify-between">
           <div>
-            <div className="flex justify-between items-center gap-2 mb-2.5">
+            <div className="flex justify-between items-center gap-2 mb-2">
               <b className="flex items-center gap-1.5 text-xs font-extrabold whitespace-nowrap">
-                <CalendarDays size={15} className="text-amber-300 shrink-0" />
+                <CalendarDays size={14} className="text-amber-300 shrink-0" />
                 <span>المخطط الدراسي</span>
               </b>
               <Link href="/planner" prefetch={true} className="text-[10px] text-teal-300 whitespace-nowrap shrink-0">
@@ -554,7 +554,7 @@ export function Dashboard({ data }: { data: DashboardData }) {
               </Link>
             </div>
 
-            <div className="grid grid-cols-7 gap-1 text-center mb-2">
+            <div className="grid grid-cols-7 gap-1 text-center mb-1.5">
               {WEEK_DAYS.map((d) => (
                 <div key={d.day} className="rounded-lg bg-white/[0.03] py-1 px-0.5">
                   <div className="text-[9px] muted truncate">{d.day}</div>
@@ -567,7 +567,7 @@ export function Dashboard({ data }: { data: DashboardData }) {
               ))}
             </div>
 
-            <div className="flex items-center justify-between text-[10px] muted px-1 mb-2.5">
+            <div className="flex items-center justify-between text-[10px] muted px-1 mb-2">
               <span className="inline-flex items-center gap-1">
                 <i className="w-2 h-2 rounded-full bg-teal-300 inline-block" /> مذاكرة
               </span>
@@ -577,9 +577,9 @@ export function Dashboard({ data }: { data: DashboardData }) {
             </div>
           </div>
 
-          <div className="rounded-xl bg-black/20 border border-white/5 p-2.5 space-y-1.5 text-xs">
+          <div className="rounded-xl bg-black/20 border border-white/5 p-2 space-y-1 text-[11px]">
             <div className="flex items-center justify-between">
-              <span className="muted flex items-center gap-1.5">
+              <span className="muted flex items-center gap-1">
                 <BarChart3 size={12} className="text-teal-300" /> ساعات المذاكرة
               </span>
               <b className="tabular-nums">{studyHours} h</b>
