@@ -300,8 +300,7 @@ export function Dashboard({ data }: { data: DashboardData }) {
                   </button>
                   <button
                     type="button"
-                    aria-label="إعادة ضبط"
-                    onClick={() => {
+                    aria-label="إعادة ضبط" onClick={() => {
                       setRunning(false);
                       setSeconds(mode === 'pomodoro' ? 1500 : 0);
                     }}
