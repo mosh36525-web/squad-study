@@ -35,6 +35,7 @@ const QUICK_ROUTES: QuickResult[] = [
 export function Topbar() {
   const router = useRouter();
   const [xp, setXp] = useState(2850);
+  const [avatarUrl, setAvatarUrl] = useState<string>('/images/user-avatar.png');
   const [streak, setStreak] = useState(12);
   const [members, setMembers] = useState(28);
   const [name, setName] = useState('م');
@@ -51,7 +52,7 @@ export function Topbar() {
     if (!user) return;
 
     const [{ data: p }, { count }, { data: tasksData }, { data: groupsData }] = await Promise.all([
-      db.from('profiles').select('full_name,xp,streak').eq('id', user.id).maybeSingle(),
+      db.from('profiles').select('full_name,xp,streak,avatar_url').eq('id', user.id).maybeSingle(),
       db.from('group_members').select('*', { count: 'exact', head: true }).eq('user_id', user.id),
       db.from('tasks').select('id,title,subject').eq('user_id', user.id).limit(20),
       db.from('study_groups').select('id,name,subject').limit(20),
@@ -59,6 +60,7 @@ export function Topbar() {
 
     if (p) {
       if (typeof p.xp === 'number') setXp(p.xp);
+          if (typeof p.avatar_url === 'string' && p.avatar_url.trim()) setAvatarUrl(p.avatar_url.trim());
       if (typeof p.streak === 'number') setStreak(p.streak);
       if (p.full_name) setName((p.full_name || 'م').trim().slice(0, 1) || 'م');
     }
@@ -213,7 +215,7 @@ export function Topbar() {
         </div>
 
         <Link href="/settings" prefetch={true} className="flex items-center gap-1.5 shrink-0 whitespace-nowrap">
-          <div className="relative overflow-hidden w-9 h-9 rounded-full bg-gradient-to-br from-amber-100 to-orange-500 text-slate-900 font-bold grid place-items-center shrink-0"><span className="pointer-events-none">{name}</span><img src="/images/Student%20avatar%2004.png" alt="صورة الحساب" className="absolute inset-0 w-full h-full object-cover" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }} /></div>
+          <div className="relative overflow-hidden w-9 h-9 rounded-full bg-gradient-to-br from-amber-100 to-orange-500 text-slate-900 font-bold grid place-items-center shrink-0"><span className="pointer-events-none">{name}</span><img src={avatarUrl || "/images/user-avatar.png"} alt="صورة الحساب" className="absolute inset-0 w-full h-full object-cover" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }} /></div>
           <ChevronDown size={14} className="text-slate-400 shrink-0" />
         </Link>
       </div>

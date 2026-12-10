@@ -43,13 +43,13 @@ function Panel({ children, className = '' }: { children: React.ReactNode; classN
   return <section className={`glass rounded-[18px] p-3.5 min-w-0 ${className}`}>
               <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-[26px] z-0">
                 <img
-                  src="/images/Navy%20timer%20safe%20area.png"
+                  src="/images/navy-safe-area.png"
                   alt=""
                   aria-hidden="true"
                   className="h-full w-full object-cover opacity-35 mix-blend-screen"
                 />
                 <img
-                  src="/images/Soft%20teal%20edge%20light.png"
+                  src="/images/teal-edge-light.png"
                   alt=""
                   aria-hidden="true"
                   className="h-full w-full object-cover opacity-45 mix-blend-screen"
@@ -79,6 +79,22 @@ export function Dashboard({ data }: { data: DashboardData }) {
       setSeconds((s) => {
         if (mode === 'pomodoro' && s <= 1) {
           setRunning(false);
+          try {
+            const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+            if (AudioCtx) {
+              const ctx = new AudioCtx();
+              const osc = ctx.createOscillator();
+              const gain = ctx.createGain();
+              osc.type = 'sine';
+              osc.frequency.setValueAtTime(660, ctx.currentTime);
+              gain.gain.setValueAtTime(0.06, ctx.currentTime);
+              gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.45);
+              osc.connect(gain);
+              gain.connect(ctx.destination);
+              osc.start();
+              osc.stop(ctx.currentTime + 0.46);
+            }
+          } catch {}
           return 0;
         }
         return mode === 'pomodoro' ? s - 1 : s + 1;
@@ -209,7 +225,7 @@ export function Dashboard({ data }: { data: DashboardData }) {
           </div>
         </div>
 
-        <div className="relative flex items-center gap-2 min-w-0 text-center">
+        <div className="relative flex items-center gap-2 min-w-0 text-center bg-gradient-to-l from-amber-300/12 via-teal-400/10 to-slate-900/70 border border-amber-300/20 shadow-[0_0_24px_rgba(56,232,214,0.08)]">
           <Sparkles size={16} className="text-amber-300 shrink-0" />
           <span className="font-bold text-xs md:text-sm text-slate-100 truncate">
             &ldquo;كل دقيقة مذاكرة .. تقربك من أهدافك&rdquo;
@@ -492,7 +508,7 @@ export function Dashboard({ data }: { data: DashboardData }) {
       </div>
 
       {/* الصف السفلي: لوحة الترتيب + أسئلة الشلة (SOS) + المخطط الدراسي + تحليلاتك */}
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 min-w-0">
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 min-w-0 mt-1 items-stretch">
         {/* لوحة الترتيب */}
         <Panel className="flex flex-col justify-between">
           <div>
@@ -526,10 +542,10 @@ export function Dashboard({ data }: { data: DashboardData }) {
                     <img
                       src={
                         idx === 0
-                          ? '/images/Student%20avatar%2001.png'
+                          ? '/images/avatar-1.png'
                           : idx === 1
-                            ? '/images/Student%20avatar%2002.png'
-                            : '/images/Student%20avatar%2003.png'
+                            ? '/images/avatar-2.png'
+                            : '/images/avatar-3.png'
                       }
                       alt={u.name}
                       className="absolute inset-0 w-full h-full object-cover"
