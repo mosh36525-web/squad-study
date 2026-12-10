@@ -203,156 +203,160 @@ export function Dashboard({ data }: { data: DashboardData }) {
         </div>
       </div>
 
-      {/* الصف الرئيسي: غرفتك الدراسية + مساعد AI */}
-      <div className="grid grid-cols-1 xl:grid-cols-[1.55fr_1fr] gap-3.5 min-w-0">
-        <Panel>
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-            <div className="flex items-center gap-2 min-w-0">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_10px_#34d399] shrink-0" />
-              <b className="text-sm whitespace-nowrap">غرفتك الدراسية</b>
-            </div>
-
-            <div className="flex rounded-full bg-black/30 p-1 text-[10px] shrink-0 border border-white/5">
-              <button
-                type="button"
-                onClick={() => {
-                  setMode('pomodoro');
-                  setSeconds(1500);
-                  setRunning(false);
-                }}
-                className={`px-3 py-1 rounded-full whitespace-nowrap transition-colors ${
-                  mode === 'pomodoro'
-                    ? 'bg-gradient-to-l from-amber-300 to-amber-500 text-slate-900 font-bold'
-                    : 'text-slate-300'
-                }`}
-              >
-                🏆 Pomodoro
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setMode('stopwatch');
-                  setSeconds(0);
-                  setRunning(false);
-                }}
-                className={`px-3 py-1 rounded-full whitespace-nowrap transition-colors ${
-                  mode === 'stopwatch'
-                    ? 'bg-gradient-to-l from-amber-300 to-amber-500 text-slate-900 font-bold'
-                    : 'text-slate-300'
-                }`}
-              >
-                ⏱ Stopwatch
-              </button>
-            </div>
-          </div>
-
-          <div className="flex flex-col md:flex-row items-center gap-4 md:gap-6">
-            {/* المؤقت الدائري في المنتصف */}
-            <div
-              className="relative w-44 h-44 shrink-0 rounded-full p-[7px] orb"
-              style={{
-                background: `conic-gradient(#f0bd65 ${timerPct}%,#1b3444 ${timerPct}% 100%)`,
-              }}
-            >
-              <div className="rounded-full w-full h-full bg-[#0b1725] flex flex-col items-center justify-center border border-white/5">
-                <div className="text-[11px] text-emerald-300 mb-1">
-                  {mode === 'pomodoro' ? 'جلسة تركيز' : 'ساعة الإيقاف'}
-                </div>
-                <div className="text-[34px] font-extrabold tabular-nums leading-none">{fmt(seconds)}</div>
-                <div className="text-[10px] muted mt-2">
-                  {mode === 'pomodoro' ? '● Pomodoro' : '● Stopwatch'}
-                </div>
-              </div>
-              <div className="absolute top-3.5 right-1/2 translate-x-1/2 w-5 h-5 rounded-full bg-amber-300 text-slate-900 grid place-items-center">
-                {running ? <Pause size={10} /> : <Timer size={10} />}
-              </div>
-            </div>
-
-            {/* أزرار الدقائق والتحكم والحقول */}
-            <div className="flex-1 w-full min-w-0 space-y-2.5">
-              <div className="grid grid-cols-3 gap-2">
-                {[5, 10, 15].map((n) => (
-                  <button
-                    key={n}
-                    type="button"
-                    onClick={() => setSeconds((s) => Math.max(0, s + n * 60))}
-                    className="soft-border rounded-xl py-1.5 hover:border-amber-300/40 transition-colors"
-                  >
-                    <b className="text-xs tabular-nums">+{n}</b>
-                    <div className="text-[10px] muted">دقائق</div>
-                  </button>
-                ))}
+      {/* الصف الرئيسي: غرفتك الدراسية + مساعد AI جنباً إلى جنب على الديسكتوب */}
+      <div className="grid grid-cols-1 lg:grid-cols-[1.48fr_1fr] gap-3.5 min-w-0 items-stretch">
+        <Panel className="flex flex-col justify-between">
+          <div>
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_10px_#34d399] shrink-0" />
+                <b className="text-sm whitespace-nowrap">غرفتك الدراسية</b>
               </div>
 
-              <div className="flex gap-2">
+              <div className="flex rounded-full bg-black/30 p-1 text-[10px] shrink-0 border border-white/5">
                 <button
                   type="button"
-                  onClick={() => setRunning(!running)}
-                  className="flex-1 rounded-xl gold-button py-2.5 flex items-center justify-center gap-2 text-xs font-bold whitespace-nowrap"
-                >
-                  {running ? <Pause size={14} className="shrink-0" /> : <Play size={14} className="shrink-0" />}
-                  <span>{running ? 'إيقاف مؤقت' : 'ابدأ التركيز'}</span>
-                </button>
-                <button
-                  type="button"
-                  aria-label="إعادة ضبط"
                   onClick={() => {
+                    setMode('pomodoro');
+                    setSeconds(1500);
                     setRunning(false);
-                    setSeconds(mode === 'pomodoro' ? 1500 : 0);
                   }}
-                  className="px-2.5 rounded-xl soft-border shrink-0"
+                  className={`px-3 py-1 rounded-full whitespace-nowrap transition-colors ${
+                    mode === 'pomodoro'
+                      ? 'bg-gradient-to-l from-amber-300 to-amber-500 text-slate-900 font-bold'
+                      : 'text-slate-300'
+                  }`}
                 >
-                  <RotateCcw size={14} />
+                  🏆 Pomodoro
                 </button>
                 <button
                   type="button"
-                  disabled={saving}
-                  onClick={saveSession}
-                  className="px-3 rounded-xl text-[11px] text-teal-200 border border-teal-300/20 bg-teal-300/10 flex items-center gap-1 whitespace-nowrap shrink-0"
+                  onClick={() => {
+                    setMode('stopwatch');
+                    setSeconds(0);
+                    setRunning(false);
+                  }}
+                  className={`px-3 py-1 rounded-full whitespace-nowrap transition-colors ${
+                    mode === 'stopwatch'
+                      ? 'bg-gradient-to-l from-amber-300 to-amber-500 text-slate-900 font-bold'
+                      : 'text-slate-300'
+                  }`}
                 >
-                  <Save size={13} />
-                  <span>{saving ? 'حفظ...' : 'حفظ'}</span>
+                  ⏱ Stopwatch
                 </button>
               </div>
+            </div>
 
-              <div className="grid grid-cols-3 gap-2">
-                <label className="rounded-xl muted-panel p-2 min-w-0">
-                  <div className="text-[9px] muted">المادة</div>
-                  <select
-                    value={subject}
-                    onChange={(e) => setSubject(e.target.value)}
-                    className="w-full bg-transparent text-[11px] mt-0.5 outline-none"
-                  >
-                    <option className="bg-slate-900">الرياضيات</option>
-                    <option className="bg-slate-900">الفيزياء</option>
-                    <option className="bg-slate-900">الكيمياء</option>
-                    <option className="bg-slate-900">اللغة الإنجليزية</option>
-                    <option className="bg-slate-900">الأحياء</option>
-                    <option className="bg-slate-900">أخرى</option>
-                  </select>
-                </label>
-
-                <div className="rounded-xl muted-panel p-2 min-w-0">
-                  <div className="text-[9px] muted">الحالة</div>
-                  <div className="text-[11px] mt-0.5 flex gap-1.5 items-center min-w-0">
-                    <span
-                      className={`w-2 h-2 rounded-full shrink-0 ${
-                        running ? 'bg-emerald-400 animate-pulse' : 'bg-teal-400'
-                      }`}
-                    />
-                    <span className="truncate">{running ? 'أذاكر بتركيز' : 'أذاكر بتركيز'}</span>
+            <div className="flex flex-col md:flex-row items-center gap-4 md:gap-5">
+              {/* المؤقت الدائري */}
+              <div
+                className="relative w-44 h-44 xl:w-48 xl:h-48 shrink-0 rounded-full p-[7px] orb"
+                style={{
+                  background: `conic-gradient(#f0bd65 ${timerPct}%,#1b3444 ${timerPct}% 100%)`,
+                }}
+              >
+                <div className="rounded-full w-full h-full bg-[#0b1725] flex flex-col items-center justify-center border border-white/5">
+                  <div className="text-[11px] text-emerald-300 mb-1">
+                    {mode === 'pomodoro' ? 'جلسة تركيز' : 'ساعة الإيقاف'}
+                  </div>
+                  <div className="text-[34px] xl:text-[38px] font-extrabold tabular-nums leading-none">
+                    {fmt(seconds)}
+                  </div>
+                  <div className="text-[10px] muted mt-2">
+                    {mode === 'pomodoro' ? '● Pomodoro' : '● Stopwatch'}
                   </div>
                 </div>
+                <div className="absolute top-3.5 right-1/2 translate-x-1/2 w-5 h-5 rounded-full bg-amber-300 text-slate-900 grid place-items-center">
+                  {running ? <Pause size={10} /> : <Timer size={10} />}
+                </div>
+              </div>
 
-                <label className="rounded-xl muted-panel p-2 min-w-0">
-                  <div className="text-[9px] muted">الملخص · اختياري</div>
-                  <input
-                    value={summaryNote}
-                    onChange={(e) => setSummaryNote(e.target.value)}
-                    placeholder="اختياري..."
-                    className="w-full bg-transparent text-[11px] mt-0.5 outline-none"
-                  />
-                </label>
+              {/* أزرار الدقائق والتحكم والحقول */}
+              <div className="flex-1 w-full min-w-0 space-y-2.5">
+                <div className="grid grid-cols-3 gap-2">
+                  {[5, 10, 15].map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      onClick={() => setSeconds((s) => Math.max(0, s + n * 60))}
+                      className="soft-border rounded-xl py-1.5 hover:border-amber-300/40 transition-colors"
+                    >
+                      <b className="text-xs tabular-nums">+{n}</b>
+                      <div className="text-[10px] muted">دقائق</div>
+                    </button>
+                  ))}
+                </div>
+
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setRunning(!running)}
+                    className="flex-1 rounded-xl gold-button py-2.5 flex items-center justify-center gap-2 text-xs font-bold whitespace-nowrap"
+                  >
+                    {running ? <Pause size={14} className="shrink-0" /> : <Play size={14} className="shrink-0" />}
+                    <span>{running ? 'إيقاف مؤقت' : 'ابدأ التركيز'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="إعادة ضبط"
+                    onClick={() => {
+                      setRunning(false);
+                      setSeconds(mode === 'pomodoro' ? 1500 : 0);
+                    }}
+                    className="px-2.5 rounded-xl soft-border shrink-0"
+                  >
+                    <RotateCcw size={14} />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={saveSession}
+                    className="px-3 rounded-xl text-[11px] text-teal-200 border border-teal-300/20 bg-teal-300/10 flex items-center gap-1 whitespace-nowrap shrink-0"
+                  >
+                    <Save size={13} />
+                    <span>{saving ? 'حفظ...' : 'حفظ'}</span>
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2">
+                  <label className="rounded-xl muted-panel p-2 min-w-0">
+                    <div className="text-[9px] muted">المادة</div>
+                    <select
+                      value={subject}
+                      onChange={(e) => setSubject(e.target.value)}
+                      className="w-full bg-transparent text-[11px] mt-0.5 outline-none"
+                    >
+                      <option className="bg-slate-900">الرياضيات</option>
+                      <option className="bg-slate-900">الفيزياء</option>
+                      <option className="bg-slate-900">الكيمياء</option>
+                      <option className="bg-slate-900">اللغة الإنجليزية</option>
+                      <option className="bg-slate-900">الأحياء</option>
+                      <option className="bg-slate-900">أخرى</option>
+                    </select>
+                  </label>
+
+                  <div className="rounded-xl muted-panel p-2 min-w-0">
+                    <div className="text-[9px] muted">الحالة</div>
+                    <div className="text-[11px] mt-0.5 flex gap-1.5 items-center min-w-0">
+                      <span
+                        className={`w-2 h-2 rounded-full shrink-0 ${
+                          running ? 'bg-emerald-400 animate-pulse' : 'bg-teal-400'
+                        }`}
+                      />
+                      <span className="truncate">أذاكر بتركيز</span>
+                    </div>
+                  </div>
+
+                  <label className="rounded-xl muted-panel p-2 min-w-0">
+                    <div className="text-[9px] muted">الملخص · اختياري</div>
+                    <input
+                      value={summaryNote}
+                      onChange={(e) => setSummaryNote(e.target.value)}
+                      placeholder="اختياري..."
+                      className="w-full bg-transparent text-[11px] mt-0.5 outline-none"
+                    />
+                  </label>
+                </div>
               </div>
             </div>
           </div>
@@ -374,9 +378,8 @@ export function Dashboard({ data }: { data: DashboardData }) {
             <div className="text-[10px] muted mt-1 tabular-nums">
               أنجزت {todayMinutes} من 120 دقيقة · {xp.toLocaleString('ar')} XP
             </div>
+            {notice && <div className="mt-1.5 text-xs text-amber-200">{notice}</div>}
           </div>
-
-          {notice && <div className="mt-2 text-xs text-amber-200">{notice}</div>}
         </Panel>
 
         {/* مساعد AI */}
