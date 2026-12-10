@@ -338,7 +338,7 @@ export function Dashboard({ data }: { data: DashboardData }) {
             <div className="flex flex-col md:flex-row items-center justify-between gap-4">
               {/* أزرار الدقائق وزر التحكم */}
               <div className="flex-1 w-full min-w-0 space-y-2.5 order-2 md:order-1">
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-3 gap-2 min-w-0">
                   {[5, 10, 15].map((n) => (
                     <button
                       key={n}
@@ -380,7 +380,7 @@ export function Dashboard({ data }: { data: DashboardData }) {
                     <span>{saving ? 'حفظ...' : 'حفظ'}</span>
                   </button>
                 </div>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-3 gap-2 min-w-0">
                   <label className="relative z-10 rounded-xl bg-[#071320] border border-white/20 p-2.5 min-w-0 text-white shadow-sm">
                     <div className="text-[9px] muted">المادة</div>
                     <select
