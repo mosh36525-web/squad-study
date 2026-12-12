@@ -225,8 +225,8 @@ export function Dashboard({ data }: { data: DashboardData }) {
   const memberCount = players.length;
 
   return (
-    <div dir="rtl" className="min-w-0 space-y-4 text-slate-100">
-      <section className="relative overflow-hidden rounded-3xl border border-teal-300/15 bg-gradient-to-l from-[#123444] via-[#102536] to-[#111b2b] p-4 md:p-5">
+    <div dir="rtl" className="dashboard-shell min-w-0 text-slate-100">
+      <section className="dashboard-hero relative overflow-hidden rounded-3xl border border-teal-300/15 bg-gradient-to-l from-[#123444] via-[#102536] to-[#111b2b] p-4 md:p-5">
         <div className="pointer-events-none absolute -left-12 -top-16 h-56 w-56 rounded-full bg-teal-300/10 blur-3xl" />
         <div className="relative grid gap-4 md:grid-cols-[1.3fr_1fr] md:items-center">
           <div>
@@ -248,7 +248,7 @@ export function Dashboard({ data }: { data: DashboardData }) {
         </div>
       </section>
 
-      <Panel className="!p-4">
+      <Panel className="dashboard-party !p-4">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div><div className="flex items-center gap-2 font-extrabold"><Users size={17} className="text-teal-300" /> الشلة أونلاين الآن</div><p className="mt-1 text-[10px] text-slate-400">حالة الفريق تتحدث تلقائيًا عند الاتصال بالغرفة.</p></div>
           <span className="rounded-full border border-emerald-300/20 bg-emerald-400/10 px-3 py-1.5 text-xs font-bold text-emerald-200"><span className="ml-1 inline-block h-2 w-2 rounded-full bg-emerald-400" /> {memberCount} في الروم الآن</span>
@@ -263,8 +263,8 @@ export function Dashboard({ data }: { data: DashboardData }) {
         </div>
       </Panel>
 
-      <div className="grid gap-4 xl:grid-cols-[1.55fr_1fr]">
-        <Panel className="space-y-4">
+      <div className="dashboard-main-grid grid gap-4 xl:grid-cols-[1.55fr_1fr]">
+        <Panel className="dashboard-focus space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2"><div><div className="flex items-center gap-2 font-extrabold"><Timer size={17} className="text-amber-300" /> ساحة التركيز الجماعي</div><p className="mt-1 text-[10px] text-slate-400">ابدأ جولتك وسجّل إنجازك لتحصل على نقاط الخبرة.</p></div><div className="flex rounded-xl border border-white/10 bg-black/20 p-1 text-[10px]"><button title="جلسة بوقت محدد" onClick={() => { setMode('pomodoro'); setDuration(25 * 60); setSeconds(25 * 60); setRunning(false); }} className={`rounded-lg px-3 py-1.5 ${mode === 'pomodoro' ? 'bg-amber-300/20 text-amber-200' : 'text-slate-400'}`}>Pomodoro</button><button title="عدّ الوقت بدون حد زمني" onClick={() => { setMode('stopwatch'); setSeconds(0); setRunning(false); }} className={`rounded-lg px-3 py-1.5 ${mode === 'stopwatch' ? 'bg-amber-300/20 text-amber-200' : 'text-slate-400'}`}>Stopwatch</button></div></div>
           <div className="grid items-center gap-4 md:grid-cols-[1fr_auto]">
             <div className="order-2 space-y-3 md:order-1">
@@ -280,17 +280,17 @@ export function Dashboard({ data }: { data: DashboardData }) {
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300/15 bg-amber-300/[0.06] p-3"><div className="flex items-center gap-2 text-xs"><Coffee size={16} className="text-amber-300" /><span>أنهيت الجولة؟ خذ استراحة قصيرة.</span></div><button onClick={() => { setMode('pomodoro'); setDuration(5 * 60); setSeconds(5 * 60); setRunning(true); setNotice('بدأت استراحة 5 دقائق.'); }} className="rounded-lg border border-amber-300/20 px-3 py-1.5 text-[10px] font-bold text-amber-100">ابدأ استراحة 5 دقائق</button></div>
         </Panel>
 
-        <div className="space-y-4">
-          <Panel>
+        <div className="dashboard-side space-y-4">
+          <Panel className="dashboard-cheers">
             <div className="flex items-center justify-between"><div className="flex items-center gap-2 font-extrabold"><Zap size={17} className="text-amber-300" /> نبض الشلة السريع</div><span className="text-[10px] text-slate-500">تفاعل لحظي</span></div>
             <div className="mt-3 grid grid-cols-3 gap-2">{[{ label: 'يلا نبدأ!', icon: '🚀' }, { label: 'كفو عليك!', icon: '👏' }, { label: 'جولة جديدة؟', icon: '⚡' }].map((item) => <button key={item.label} onClick={() => void sendCheer(item.label)} title={`إرسال تشجيع للشلة: ${item.label}`} className="rounded-xl border border-white/10 bg-white/[0.035] px-2 py-3 text-center transition hover:border-teal-300/30 hover:bg-teal-300/10"><span className="block text-xl">{item.icon}</span><span className="mt-1 block text-[10px] font-bold">{item.label}</span></button>)}</div>
             {cheer && <div role="status" className="mt-3 rounded-lg bg-teal-300/10 px-3 py-2 text-xs text-teal-100">{cheer}</div>}
           </Panel>
-          <Panel>
+          <Panel className="dashboard-quest">
             <div className="flex items-center gap-2 font-extrabold"><Trophy size={17} className="text-amber-300" /> مهمة الشلة المشتركة</div>
             <div className="mt-3 rounded-2xl border border-amber-300/15 bg-gradient-to-bl from-amber-300/10 to-transparent p-3"><div className="flex items-start justify-between gap-2"><div><div className="text-xs font-black">تحدي الـ 120 دقيقة</div><p className="mt-1 text-[10px] leading-5 text-slate-400">اجمعوا ساعتين تركيز اليوم لفتح مكافأة الفريق.</p></div><div className="grid h-9 w-9 place-items-center rounded-xl bg-amber-300/15 text-amber-200"><Crown size={18} /></div></div><div className="mt-3 flex justify-between text-[10px] text-slate-400"><span>تقدمك المسجل</span><b className="tabular-nums text-amber-100">{todayMinutes} / {questMinutes} د</b></div><div className="mt-1.5"><ProgressBar value={questProgress} color="from-amber-300 to-orange-400" /></div><div className="mt-2 text-[10px] text-amber-200">المكافأة: +50 XP عند إكمال التحدي</div></div>
           </Panel>
-          <Panel>
+          <Panel className="dashboard-ai">
             <div className="mb-3 flex items-center justify-between"><div className="flex items-center gap-2 font-extrabold"><Sparkles size={17} className="text-violet-300" /> مساعد AI السريع</div><span className="text-[10px] text-slate-500">رفيق المذاكرة</span></div>
             <div className="mb-3 flex rounded-xl border border-white/10 bg-black/20 p-1">{([{ id: 'explain', label: 'شرح' }, { id: 'summary', label: 'ملخص' }, { id: 'quiz', label: 'اختبار' }] as const).map((tab) => <button key={tab.id} onClick={() => setAiTab(tab.id)} className={`flex-1 rounded-lg py-2 text-[10px] font-bold ${aiTab === tab.id ? 'bg-violet-400/15 text-violet-200' : 'text-slate-400'}`}>{tab.label}</button>)}</div>
             <form onSubmit={(e) => void askAI(e)} className="space-y-2"><textarea value={aiPrompt} onChange={(e) => setAiPrompt(e.target.value)} rows={2} placeholder={aiTab === 'explain' ? 'ما الموضوع الذي تريد شرحه؟' : aiTab === 'summary' ? 'ما الدرس الذي تريد تلخيصه؟' : 'ما الموضوع الذي تريد الاختبار فيه؟'} className="w-full resize-y rounded-xl border border-white/10 bg-black/20 p-3 text-xs outline-none focus:border-violet-300/40" /><button disabled={aiLoading || !aiPrompt.trim()} className="flex w-full items-center justify-center gap-2 rounded-xl bg-violet-400/15 py-2.5 text-xs font-bold text-violet-100 disabled:opacity-50">{aiLoading ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />} {aiLoading ? 'جارٍ إعداد الإجابة...' : 'اطلب من المساعد'}</button></form>
@@ -298,7 +298,7 @@ export function Dashboard({ data }: { data: DashboardData }) {
           </Panel>
         </div>
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[10px] text-slate-500"><span className="flex items-center gap-1"><Star size={12} className="text-amber-300" /> {xp.toLocaleString('ar')} XP مكتسبة</span><Link href="/study-room" className="inline-flex items-center gap-1 text-teal-200 hover:text-teal-100">افتح غرفة الشلة كاملة <ChevronLeft size={13} /></Link></div>
+      <div className="dashboard-footer flex flex-wrap items-center justify-between gap-2 px-1 text-[10px] text-slate-500"><span className="flex items-center gap-1"><Star size={12} className="text-amber-300" /> {xp.toLocaleString('ar')} XP مكتسبة</span><Link href="/study-room" className="inline-flex items-center gap-1 text-teal-200 hover:text-teal-100">افتح غرفة الشلة كاملة <ChevronLeft size={13} /></Link></div>
     </div>
   );
 }

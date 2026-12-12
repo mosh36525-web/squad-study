@@ -35,9 +35,9 @@ export function Sidebar() {
 
   return (
     <>
-      <aside className="hidden lg:flex w-[136px] xl:w-[156px] shrink-0 flex-col p-2 xl:p-3 min-h-screen border-l border-white/5 bg-[#071321]/90 sticky top-0 h-screen overflow-y-auto">
+      <aside className="hidden lg:flex w-[190px] xl:w-[210px] shrink-0 flex-col p-3 xl:p-4 min-h-screen border-l border-white/[0.07] bg-[#090D18]/95 sticky top-0 h-screen overflow-y-auto">
         <Link href="/" prefetch={true} className="flex flex-col items-center gap-1.5 px-1 py-2 mb-3 shrink-0">
-          <div className="w-13 h-13 rounded-2xl bg-gradient-to-br from-amber-100 to-amber-600 text-[#18202a] grid place-items-center shadow-lg shadow-amber-900/20 shrink-0">
+          <div className="w-13 h-13 rounded-2xl bg-gradient-to-br from-[#68E4C8] to-[#398CBB] text-[#07131B] grid place-items-center shadow-lg shadow-amber-900/20 shrink-0">
             <BookOpen size={26} />
           </div>
           <div className="text-center">
@@ -68,9 +68,9 @@ export function Sidebar() {
         <Link
           href="/planner"
           prefetch={true}
-          className="mt-2 rounded-2xl p-2 border border-amber-300/15 bg-gradient-to-br from-amber-400/10 to-transparent shrink-0"
+          className="mt-3 rounded-2xl p-3 border border-violet-300/10 bg-gradient-to-br from-violet-400/[0.09] to-transparent shrink-0"
         >
-          <div className="flex items-center gap-2 text-amber-200 text-[10px] xl:text-xs font-bold whitespace-nowrap">
+          <div className="flex items-center gap-2 text-violet-200 text-[10px] xl:text-xs font-bold whitespace-nowrap">
             <Crown size={15} className="shrink-0" />
             <span>معاً نحقق المزيد</span>
           </div>
@@ -78,7 +78,7 @@ export function Sidebar() {
         </Link>
 
         <div className="mt-auto pt-3 shrink-0">
-          <div className="rounded-2xl overflow-hidden h-20 scene-banner relative">
+          <div className="rounded-2xl overflow-hidden h-20 scene-banner relative border border-white/[0.06]">
             <div className="absolute inset-x-3 bottom-2">
               <div className="text-[10px] xl:text-xs font-bold">مساحة هادئة لعقل مبدع</div>
               <div className="text-[9px] text-slate-300/70">ابدأ بخطوة صغيرة اليوم</div>
@@ -98,7 +98,7 @@ export function Sidebar() {
         </div>
       </aside>
 
-      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-50 bg-[#081321]/95 backdrop-blur-xl border-t border-white/10 px-2 py-1.5 grid grid-cols-5 gap-1">
+      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-50 bg-[#090D18]/95 backdrop-blur-xl border-t border-white/10 px-2 py-1.5 grid grid-cols-5 gap-1">
         {links.slice(0, 5).map(({ href, label, icon: Icon }) => {
           const active = href === '/' ? path === '/' : path === href || path.startsWith(href + '/');
           return (
