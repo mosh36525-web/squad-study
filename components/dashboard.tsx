@@ -384,9 +384,20 @@ export function Dashboard({ data }: { data: DashboardData }) {
           </div>
           <div className="relative z-10">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-              <div className="flex items-center gap-2 min-w-0">
+              <div className="flex flex-wrap items-center gap-2 min-w-0">
                 <span className="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_10px_#34d399] shrink-0" />
                 <b className="text-sm text-white font-extrabold whitespace-nowrap">غرفة التركيز الجماعية</b>
+                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-400/15 border border-emerald-300/30 px-2.5 py-0.5 text-[10px] font-bold text-emerald-200 tabular-nums whitespace-nowrap">
+                  <Users size={11} />
+                  <span>{Math.max(1, Math.min(topLeaders.length, 3))} في الروم الآن</span>
+                </span>
+                <Link
+                  href="/study-room"
+                  prefetch={true}
+                  className="rounded-full bg-amber-300/15 hover:bg-amber-300/25 border border-amber-300/35 px-3 py-0.5 text-[10px] font-extrabold text-amber-200 whitespace-nowrap transition-colors"
+                >
+                  دخول الروم مع الشلة ←
+                </Link>
               </div>
               <div className="flex rounded-full bg-black/35 p-1 text-[10px] shrink-0 border border-white/10">
                 <button
