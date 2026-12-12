@@ -15,11 +15,33 @@ import {
   CheckCircle2,
   Coffee,
   Headphones,
+  Mic,
+  MicOff,
+  MessageSquare,
+  Send,
+  Users,
 } from 'lucide-react';
-import type { DashboardData } from '@/lib/types';
+import { getDashboardData } from '@/lib/api';
 import { createClient } from '@/lib/supabase/client';
 
+type DashboardData = Awaited<ReturnType<typeof getDashboardData>>;
 type Mode = 'pomodoro' | 'stopwatch';
+
+interface RoomChatMessage {
+  id: string;
+  sender: string;
+  text: string;
+  time: string;
+}
+
+interface SignalPayload {
+  from: string;
+  to?: string;
+  senderName?: string;
+  type: 'join' | 'leave' | 'offer' | 'answer' | 'ice';
+  sdp?: RTCSessionDescriptionInit;
+  candidate?: RTCIceCandidateInit;
+}
 
 const PRESETS = [
   { id: 'focus-25', label: 'تركيز 25 د', seconds: 25 * 60, mode: 'pomodoro' as Mode },
@@ -36,6 +58,10 @@ const SUBJECTS = [
   'الأحياء',
   'أخرى',
 ];
+
+const RTC_CONFIG: RTCConfiguration = {
+  iceServers: [{ urls: 'stun:stun.l.google.com:19302' }],
+};
 
 export function StudyRoomPanel({ data }: { data: DashboardData }) {
   const [mode, setMode] = useState<Mode>('pomodoro');
@@ -55,8 +81,34 @@ export function StudyRoomPanel({ data }: { data: DashboardData }) {
     Array<{ id: string; rawSubject: string; label: string; duration_minutes: number; session_type: string }>
   >([]);
 
+  // الشات الفوري والصوت المباشر (WebRTC + Supabase Realtime)
+  const profileAny = data.profile as { full_name?: string; username?: string };
+  const myName = profileAny.full_name || profileAny.username || 'عضو الشلة';
+  const [peerId] = useState(() =>
+    typeof crypto !== 'undefined' && crypto.randomUUID
+      ? crypto.randomUUID()
+      : `peer-${Math.random().toString(36).slice(2, 10)}`
+  );
+  const [messages, setMessages] = useState<RoomChatMessage[]>([
+    {
+      id: 'welcome-1',
+      sender: 'النظام',
+      text: 'أهلًا بك في الروم! اكتب في الشات أو افتح المايك للتحدث مع الشلة بصوت حقيقي.',
+      time: 'الآن',
+    },
+  ]);
+  const [chatInput, setChatInput] = useState('');
+  const [micActive, setMicActive] = useState(false);
+  const [voiceStatus, setVoiceStatus] = useState('المايك مغلق — اضغط لفتح المايك والتحدث');
+  const [voicePeers, setVoicePeers] = useState<string[]>([]);
+
   const audioCtxRef = useRef<AudioContext | null>(null);
   const ambientNodesRef = useRef<{ stop: () => void } | null>(null);
+  const channelRef = useRef<ReturnType<NonNullable<ReturnType<typeof createClient>>['channel']> | null>(null);
+  const localStreamRef = useRef<MediaStream | null>(null);
+  const pcsRef = useRef<Map<string, RTCPeerConnection>>(new Map());
+  const remoteAudioRef = useRef<HTMLAudioElement | null>(null);
+  const remoteStreamRef = useRef<MediaStream | null>(null);
 
   function ensureAudioContext(): AudioContext | null {
     if (typeof window === 'undefined') return null;
@@ -156,6 +208,232 @@ export function StudyRoomPanel({ data }: { data: DashboardData }) {
       }
     };
   }, [ambientOn]);
+
+  // إعداد قناة Supabase Realtime للشات وصوت WebRTC
+  useEffect(() => {
+    const db = createClient();
+    if (!db) return;
+
+    if (typeof window !== 'undefined' && !remoteStreamRef.current) {
+      remoteStreamRef.current = new MediaStream();
+      if (remoteAudioRef.current) {
+        remoteAudioRef.current.srcObject = remoteStreamRef.current;
+      }
+    }
+
+    const channel = db.channel('squad-room-live', {
+      config: { broadcast: { ack: false } },
+    });
+
+    function createPeerConnection(remoteId: string, remoteName: string, initiator: boolean) {
+      const existing = pcsRef.current.get(remoteId);
+      if (existing) return existing;
+
+      const pc = new RTCPeerConnection(RTC_CONFIG);
+      pcsRef.current.set(remoteId, pc);
+
+      if (localStreamRef.current) {
+        localStreamRef.current.getTracks().forEach((track) => {
+          if (localStreamRef.current) {
+            pc.addTrack(track, localStreamRef.current);
+          }
+        });
+      }
+
+      pc.ontrack = (event) => {
+        event.streams[0]?.getAudioTracks().forEach((track) => {
+          remoteStreamRef.current?.addTrack(track);
+          if (remoteAudioRef.current && remoteStreamRef.current) {
+            remoteAudioRef.current.srcObject = remoteStreamRef.current;
+            remoteAudioRef.current.play().catch(() => {});
+          }
+        });
+        setVoicePeers((prev) => (prev.includes(remoteName) ? prev : [...prev, remoteName]));
+      };
+
+      pc.onicecandidate = (event) => {
+        if (event.candidate) {
+          channel.send({
+            type: 'broadcast',
+            event: 'signal',
+            payload: {
+              from: peerId,
+              to: remoteId,
+              senderName: myName,
+              type: 'ice',
+              candidate: event.candidate.toJSON(),
+            } satisfies SignalPayload,
+          });
+        }
+      };
+
+      pc.onconnectionstatechange = () => {
+        if (pc.connectionState === 'disconnected' || pc.connectionState === 'failed' || pc.connectionState === 'closed') {
+          pcsRef.current.delete(remoteId);
+          setVoicePeers((prev) => prev.filter((name) => name !== remoteName));
+        }
+      };
+
+      if (initiator) {
+        pc.createOffer()
+          .then((offer) => pc.setLocalDescription(offer).then(() => offer))
+          .then((offer) => {
+            channel.send({
+              type: 'broadcast',
+              event: 'signal',
+              payload: {
+                from: peerId,
+                to: remoteId,
+                senderName: myName,
+                type: 'offer',
+                sdp: offer,
+              } satisfies SignalPayload,
+            });
+          })
+          .catch(() => {});
+      }
+
+      return pc;
+    }
+
+    channel
+      .on('broadcast', { event: 'chat' }, ({ payload }) => {
+        const msg = payload as RoomChatMessage;
+        if (!msg?.id || !msg?.text) return;
+        setMessages((prev) => (prev.some((m) => m.id === msg.id) ? prev : [...prev.slice(-49), msg]));
+      })
+      .on('broadcast', { event: 'signal' }, async ({ payload }) => {
+        const sig = payload as SignalPayload;
+        if (!sig || sig.from === peerId) return;
+        if (sig.to && sig.to !== peerId) return;
+
+        const remoteName = sig.senderName || 'عضو في الروم';
+
+        if (sig.type === 'join') {
+          if (localStreamRef.current) {
+            createPeerConnection(sig.from, remoteName, true);
+          }
+        } else if (sig.type === 'leave') {
+          const pc = pcsRef.current.get(sig.from);
+          if (pc) {
+            pc.close();
+            pcsRef.current.delete(sig.from);
+          }
+          setVoicePeers((prev) => prev.filter((n) => n !== remoteName));
+        } else if (sig.type === 'offer' && sig.sdp) {
+          const pc = createPeerConnection(sig.from, remoteName, false);
+          await pc.setRemoteDescription(new RTCSessionDescription(sig.sdp));
+          const answer = await pc.createAnswer();
+          await pc.setLocalDescription(answer);
+          channel.send({
+            type: 'broadcast',
+            event: 'signal',
+            payload: {
+              from: peerId,
+              to: sig.from,
+              senderName: myName,
+              type: 'answer',
+              sdp: answer,
+            } satisfies SignalPayload,
+          });
+        } else if (sig.type === 'answer' && sig.sdp) {
+          const pc = pcsRef.current.get(sig.from);
+          if (pc) {
+            await pc.setRemoteDescription(new RTCSessionDescription(sig.sdp));
+          }
+        } else if (sig.type === 'ice' && sig.candidate) {
+          const pc = pcsRef.current.get(sig.from);
+          if (pc) {
+            try {
+              await pc.addIceCandidate(new RTCIceCandidate(sig.candidate));
+            } catch {
+              // تجاهل مرشحات ICE غير الجاهزة
+            }
+          }
+        }
+      })
+      .subscribe();
+
+    channelRef.current = channel;
+
+    return () => {
+      try {
+        channel.send({
+          type: 'broadcast',
+          event: 'signal',
+          payload: { from: peerId, senderName: myName, type: 'leave' } satisfies SignalPayload,
+        });
+      } catch {
+        // ignore
+      }
+      pcsRef.current.forEach((pc) => pc.close());
+      pcsRef.current.clear();
+      if (localStreamRef.current) {
+        localStreamRef.current.getTracks().forEach((t) => t.stop());
+        localStreamRef.current = null;
+      }
+      db.removeChannel(channel);
+      channelRef.current = null;
+    };
+  }, [peerId, myName]);
+
+  async function toggleMic() {
+    if (micActive) {
+      if (localStreamRef.current) {
+        localStreamRef.current.getTracks().forEach((t) => t.stop());
+        localStreamRef.current = null;
+      }
+      pcsRef.current.forEach((pc) => pc.close());
+      pcsRef.current.clear();
+      setMicActive(false);
+      setVoiceStatus('تم إغلاق المايك');
+      channelRef.current?.send({
+        type: 'broadcast',
+        event: 'signal',
+        payload: { from: peerId, senderName: myName, type: 'leave' } satisfies SignalPayload,
+      });
+      return;
+    }
+
+    try {
+      if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+        setVoiceStatus('المتصفح لا يدعم الوصول المباشر للمايك هنا');
+        return;
+      }
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+      localStreamRef.current = stream;
+      setMicActive(true);
+      setVoiceStatus('المايك مفتوح الآن — صوتك يصل للأعضاء المتصلين في الروم');
+      channelRef.current?.send({
+        type: 'broadcast',
+        event: 'signal',
+        payload: { from: peerId, senderName: myName, type: 'join' } satisfies SignalPayload,
+      });
+    } catch {
+      setVoiceStatus('تعذر فتح المايك — تأكد من السماح بالمايك في إعدادات المتصفح');
+    }
+  }
+
+  function handleSendChat(e: React.FormEvent) {
+    e.preventDefault();
+    const trimmed = chatInput.trim();
+    if (!trimmed) return;
+    const now = new Date();
+    const timeLabel = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    const newMsg: RoomChatMessage = {
+      id: typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`,
+      sender: myName,
+      text: trimmed,
+      time: timeLabel,
+    };
+    setMessages((prev) => [...prev.slice(-49), newMsg]);
+    setChatInput('');
+    channelRef.current?.send({
+      type: 'broadcast',
+      event: 'chat',
+      payload: newMsg,
+    });
+  }
 
   useEffect(() => {
     if (!running) return;
@@ -275,6 +553,8 @@ export function StudyRoomPanel({ data }: { data: DashboardData }) {
 
   return (
     <div className="space-y-4 min-w-0">
+      <audio ref={remoteAudioRef} autoPlay playsInline className="hidden" />
+
       <div className="grid grid-cols-1 xl:grid-cols-[1.65fr_1fr] gap-4 min-w-0">
         <section className="glass rounded-[22px] p-5 md:p-6 min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-5">
@@ -536,6 +816,72 @@ export function StudyRoomPanel({ data }: { data: DashboardData }) {
           </div>
         </section>
       </div>
+
+      {/* قسم الشات الفوري والمايك الصوتي المباشر داخل الروم */}
+      <section className="glass rounded-[22px] p-5 md:p-6 min-w-0 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3">
+          <div className="flex items-center gap-2">
+            <MessageSquare size={17} className="text-amber-300" />
+            <b className="text-sm font-extrabold">شات الروم والمايك الصوتي المباشر</b>
+          </div>
+
+          <button
+            type="button"
+            onClick={toggleMic}
+            className={`px-4 py-2 rounded-xl text-xs font-extrabold flex items-center gap-2 transition-all border ${
+              micActive
+                ? 'bg-emerald-400/20 text-emerald-200 border-emerald-300/40 shadow-[0_0_18px_rgba(52,211,153,0.25)]'
+                : 'bg-amber-300/15 hover:bg-amber-300/25 text-amber-200 border-amber-300/35'
+            }`}
+          >
+            {micActive ? <Mic size={15} className="text-emerald-300 animate-pulse" /> : <MicOff size={15} />}
+            <span>{micActive ? 'المايك مفتوح (اضغط للإغلاق)' : 'افتح المايك وتكلم 🎙️'}</span>
+          </button>
+        </div>
+
+        <div className="rounded-xl bg-[#071320]/90 border border-white/10 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span className="text-slate-200">{voiceStatus}</span>
+          <span className="inline-flex items-center gap-1.5 text-[11px] text-teal-300">
+            <Users size={13} />
+            <span>
+              {voicePeers.length > 0
+                ? `متصلون صوتيًا: ${voicePeers.join('، ')}`
+                : 'في انتظار اتصال أعضاء آخرين بالمايك'}
+            </span>
+          </span>
+        </div>
+
+        <div className="rounded-2xl bg-[#071320]/80 border border-white/10 p-3 max-h-56 overflow-y-auto space-y-2">
+          {messages.map((m) => (
+            <div
+              key={m.id}
+              className="rounded-xl bg-white/[0.03] border border-white/5 px-3 py-2 flex items-start justify-between gap-3 text-xs"
+            >
+              <div className="min-w-0">
+                <span className="font-bold text-amber-200 ml-2">{m.sender}:</span>
+                <span className="text-slate-100 break-words">{m.text}</span>
+              </div>
+              <span className="text-[10px] muted tabular-nums shrink-0">{m.time}</span>
+            </div>
+          ))}
+        </div>
+
+        <form onSubmit={handleSendChat} className="flex gap-2">
+          <input
+            value={chatInput}
+            onChange={(e) => setChatInput(e.target.value)}
+            placeholder="اكتب رسالة للشلة في الروم..."
+            className="flex-1 min-w-0 rounded-xl bg-[#071320] border border-white/20 px-3.5 py-2.5 text-xs text-white placeholder:text-slate-400 outline-none focus:border-amber-300/60"
+          />
+          <button
+            type="submit"
+            className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#f7d58b] via-[#e8b45a] to-[#cfa047] text-slate-950 font-extrabold text-xs flex items-center gap-1.5 shrink-0"
+          >
+            <Send size={14} />
+            <span>إرسال</span>
+          </button>
+        </form>
+      </section>
     </div>
   );
 }

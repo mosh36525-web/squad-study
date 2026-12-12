@@ -13,9 +13,9 @@ export default async function StudyRoom() {
       <main className="min-w-0 flex-1 p-3 md:p-6 max-w-[1500px] mx-auto w-full pb-24 lg:pb-6">
         <Topbar />
         <div className="mb-4">
-          <h1 className="text-xl font-extrabold">غرفة المذاكرة</h1>
+          <h1 className="text-xl font-extrabold">غرفة المذاكرة الجماعية</h1>
           <p className="muted text-xs mt-1">
-            اختر وضع التركيز أو الاستراحة، حدّد مادتك، واحفظ جلساتك لكسب نقاط XP.
+            ذاكر مع الشلة، اكتب في الشات الفوري، أو افتح المايك وتكلم بصوت حقيقي، واحفظ جلساتك لكسب XP.
           </p>
         </div>
         <StudyRoomPanel data={data} />
