@@ -121,7 +121,7 @@ exception when duplicate_object then null; when undefined_object then null; end 
 
 -- Server-side / DB-enforced XP and streak calculation on study session completion
 create or replace function public.apply_session_xp_and_streak()
-returns trigger language plpgsql security definer set search_path = public as )
+returns trigger language plpgsql security definer set search_path = public as $$
 declare
   earned_xp integer;
   last_session_day date;
@@ -148,7 +148,7 @@ begin
 
   return new;
 end;
-);
+$$;
 
 drop trigger if exists on_study_session_inserted on public.study_sessions;
 create trigger on_study_session_inserted
@@ -157,7 +157,7 @@ for each row execute procedure public.apply_session_xp_and_streak();
 
 -- Award XP once when a task transitions to completed = true
 create or replace function public.apply_task_completion_xp()
-returns trigger language plpgsql security definer set search_path = public as )
+returns trigger language plpgsql security definer set search_path = public as $$
 begin
   if (tg_op = 'UPDATE') and (old.completed is distinct from true) and (new.completed is true) then
     update public.profiles
@@ -166,7 +166,7 @@ begin
   end if;
   return new;
 end;
-);
+$$;
 
 drop trigger if exists on_task_completed_trigger on public.tasks;
 create trigger on_task_completed_trigger
@@ -175,15 +175,15 @@ for each row execute procedure public.apply_task_completion_xp();
 
 -- Prevent direct client tampering with xp or streak on profiles
 create or replace function public.guard_profile_xp_streak()
-returns trigger language plpgsql as )
+returns trigger language plpgsql as $$
 begin
-  if auth.uid() is not null then
+  if current_user in ('authenticated', 'anon') then
     new.xp := old.xp;
     new.streak := old.streak;
   end if;
   return new;
 end;
-);
+$$;
 
 drop trigger if exists guard_profiles_xp_streak on public.profiles;
 create trigger guard_profiles_xp_streak
