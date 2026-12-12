@@ -35,9 +35,9 @@ export function Sidebar() {
 
   return (
     <>
-      <aside className="hidden lg:flex w-[190px] xl:w-[210px] shrink-0 flex-col p-3 xl:p-4 min-h-screen border-l border-white/[0.07] bg-[#090D18]/95 sticky top-0 h-screen overflow-y-auto">
+      <aside className="hidden lg:flex w-[198px] xl:w-[220px] shrink-0 flex-col p-3 xl:p-4 min-h-screen border-l border-[#25394A]/70 bg-[#080E17]/96 sticky top-0 h-screen overflow-y-auto">
         <Link href="/" prefetch={true} className="flex flex-col items-center gap-1.5 px-1 py-2 mb-3 shrink-0">
-          <div className="w-13 h-13 rounded-2xl bg-gradient-to-br from-[#68E4C8] to-[#398CBB] text-[#07131B] grid place-items-center shadow-lg shadow-amber-900/20 shrink-0">
+          <div className="w-13 h-13 rounded-2xl bg-gradient-to-br from-[#58E4CB] to-[#6EA8FF] text-[#07131B] grid place-items-center shadow-lg shadow-teal-900/25 shrink-0">
             <BookOpen size={26} />
           </div>
           <div className="text-center">
@@ -98,7 +98,7 @@ export function Sidebar() {
         </div>
       </aside>
 
-      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-50 bg-[#090D18]/95 backdrop-blur-xl border-t border-white/10 px-2 py-1.5 grid grid-cols-5 gap-1">
+      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-50 bg-[#080E17]/96 backdrop-blur-xl border-t border-white/10 px-2 py-1.5 grid grid-cols-5 gap-1">
         {links.slice(0, 5).map(({ href, label, icon: Icon }) => {
           const active = href === '/' ? path === '/' : path === href || path.startsWith(href + '/');
           return (
@@ -107,7 +107,7 @@ export function Sidebar() {
               href={href}
               prefetch={true}
               className={`flex flex-col items-center gap-1 py-1.5 px-1 rounded-xl text-[9px] min-w-0 ${
-                active ? 'text-amber-200 bg-amber-300/10' : 'text-slate-400'
+                active ? 'text-teal-100 bg-teal-300/10' : 'text-slate-400'
               }`}
             >
               <Icon size={17} className="shrink-0" />
