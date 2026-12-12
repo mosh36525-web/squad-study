@@ -601,7 +601,7 @@ export function StudyRoomPanel({ data }: { data: DashboardData }) {
                 aria-label="تبديل الصوت الهادئ للخلفية"
               >
                 <Headphones size={14} />
-                <span>{ambientOn ? 'صوت هادئ يعمل' : 'صوت خلفية'}</span>
+                <span>{ambientOn ? 'إيقاف صوت الخلفية' : 'تشغيل صوت خلفية هادئ'}</span>
               </button>
 
               <button
@@ -613,12 +613,12 @@ export function StudyRoomPanel({ data }: { data: DashboardData }) {
                 {soundEnabled ? (
                   <>
                     <Volume2 size={14} className="text-teal-300" />
-                    <span>التنبيه مفعل</span>
+                    <span>جرس انتهاء الجولة: مفعل</span>
                   </>
                 ) : (
                   <>
                     <VolumeX size={14} className="text-slate-400" />
-                    <span>مكتوم</span>
+                    <span>جرس انتهاء الجولة: مكتوم</span>
                   </>
                 )}
               </button>
@@ -666,11 +666,11 @@ export function StudyRoomPanel({ data }: { data: DashboardData }) {
                   className="flex-1 rounded-xl gold-button py-3 flex items-center justify-center gap-2 text-sm whitespace-nowrap"
                 >
                   {running ? <Pause size={16} /> : <Play size={16} />}
-                  <span>{running ? 'إيقاف مؤقت' : 'ابدأ الجلسة'}</span>
+                  <span>{running ? 'إيقاف المؤقت مؤقتًا' : 'بدء جلسة التركيز'}</span>
                 </button>
                 <button
                   type="button"
-                  aria-label="إعادة ضبط المؤقت"
+                  aria-label="إعادة ضبط المؤقت لبداية الجولة" title="إعادة ضبط المؤقت لبداية الجولة"
                   onClick={() => {
                     setRunning(false);
                     setCompletedFocusAlert(false);
@@ -689,7 +689,7 @@ export function StudyRoomPanel({ data }: { data: DashboardData }) {
                 className="w-full rounded-xl py-2.5 text-xs text-teal-200 border border-teal-300/25 bg-teal-300/10 hover:bg-teal-300/15 flex items-center justify-center gap-2 whitespace-nowrap transition-colors"
               >
                 <Save size={14} />
-                <span>{saving ? 'جارٍ حفظ الجلسة...' : 'إنهاء الجلسة وحفظ النقاط'}</span>
+                <span>{saving ? 'جاري حفظ الجلسة...' : 'إنهاء الجلسة وتسجيل نقاط XP'}</span>
               </button>
 
               {completedFocusAlert && (
@@ -835,7 +835,7 @@ export function StudyRoomPanel({ data }: { data: DashboardData }) {
             }`}
           >
             {micActive ? <Mic size={15} className="text-emerald-300 animate-pulse" /> : <MicOff size={15} />}
-            <span>{micActive ? 'المايك مفتوح (اضغط للإغلاق)' : 'افتح المايك وتكلم 🎙️'}</span>
+            <span>{micActive ? 'إغلاق المايك الصوتي (مفتوح الآن)' : 'فتح المايك للتحدث صوتيًا مع الشلة 🎙️'}</span>
           </button>
         </div>
 

@@ -352,7 +352,7 @@ export function Dashboard({ data }: { data: DashboardData }) {
                     onClick={() => sendQuickCheer(c)}
                     className="rounded-lg bg-amber-300/10 hover:bg-amber-300/20 border border-amber-300/25 px-2 py-0.5 text-[10px] font-bold text-amber-200 transition-colors"
                   >
-                    {idx === 0 ? '🔥 يلا' : idx === 1 ? '⚡ كفو' : '🎯 جاهز'}
+                    {idx === 0 ? '🔥 تحفيز: يلا' : idx === 1 ? '⚡ تشجيع: كفو' : '🎯 دعوة جولة'}
                   </button>
                 ))}
               </div>
@@ -456,11 +456,11 @@ export function Dashboard({ data }: { data: DashboardData }) {
                     className="flex-1 rounded-xl py-2.5 px-4 flex items-center justify-center gap-2 text-xs font-extrabold whitespace-nowrap bg-gradient-to-r from-[#f7d58b] via-[#e8b45a] to-[#cfa047] text-slate-950 border border-amber-200/80 shadow-[0_6px_22px_rgba(232,180,90,0.35)] hover:brightness-105 transition-all"
                   >
                     {running ? <Pause size={14} className="shrink-0" /> : <Play size={14} className="shrink-0" />}
-                    <span>{running ? 'إيقاف مؤقت' : 'ابدأ الجولة'}</span>
+                    <span>{running ? 'إيقاف عدّاد الجولة' : 'بدء عدّاد الجولة'}</span>
                   </button>
                   <button
                     type="button"
-                    aria-label="إعادة ضبط"
+                    aria-label="إعادة ضبط الوقت للوضع المختار" title="إعادة ضبط الوقت للوضع المختار"
                     onClick={() => {
                       setRunning(false);
                       setSeconds(mode === 'pomodoro' ? 1500 : 0);
@@ -476,7 +476,7 @@ export function Dashboard({ data }: { data: DashboardData }) {
                     className="px-3 py-2.5 rounded-xl text-[11px] font-bold text-teal-200 border border-teal-300/25 bg-teal-300/10 flex items-center gap-1 whitespace-nowrap shrink-0"
                   >
                     <Save size={13} />
-                    <span>{saving ? 'حفظ...' : 'حفظ XP'}</span>
+                    <span>{saving ? 'جاري الحفظ...' : 'حفظ الوقت وكسب XP'}</span>
                   </button>
                 </div>
 
@@ -610,7 +610,7 @@ export function Dashboard({ data }: { data: DashboardData }) {
               <button
                 type="submit"
                 disabled={asking}
-                aria-label="إرسال"
+                aria-label="إرسال السؤال للمساعد الذكي" title="إرسال السؤال للمساعد الذكي"
                 className="w-10 min-h-[38px] shrink-0 rounded-xl bg-gradient-to-r from-[#f7d58b] via-[#e8b45a] to-[#cfa047] text-slate-950 border border-amber-200/80 shadow-[0_4px_16px_rgba(232,180,90,0.3)] hover:brightness-105 transition-all grid place-items-center"
               >
                 {asking ? <Loader2 size={14} className="animate-spin" /> : <Send size={13} />}
