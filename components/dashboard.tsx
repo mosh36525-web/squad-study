@@ -1,59 +1,53 @@
 'use client';
-import { useEffect, useState } from 'react';
+
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
-  Timer,
-  Target,
-  ArrowLeft,
   Play,
   Pause,
-  CalendarDays,
-  Trophy,
-  Flame,
-  Send,
+  RotateCcw,
+  Save,
   Sparkles,
+  Flame,
+  Trophy,
+  Timer,
   BookOpen,
   FileText,
   HelpCircle,
-  RotateCcw,
-  Bot,
+  Send,
   Loader2,
-  Save,
-  BarChart3,
+  Target,
   MessageSquarePlus,
-  Clock,
+  Users,
+  Zap,
+  ArrowLeft,
 } from 'lucide-react';
-import type { DashboardData } from '@/lib/types';
 import { createClient } from '@/lib/supabase/client';
+import { getDashboardData } from '@/lib/api';
+
 type AiTab = 'explain' | 'summary' | 'quiz';
-const WEEK_DAYS = [
-  { day: 'السبت', num: '6', state: 'break' },
-  { day: 'الأحد', num: '7', state: 'break' },
-  { day: 'الاثنين', num: '8', state: 'break' },
-  { day: 'الثلاثاء', num: '9', state: 'break' },
-  { day: 'الأربعاء', num: '10', state: 'study' },
-  { day: 'الخميس', num: '11', state: 'study' },
-  { day: 'الجمعة', num: '12', state: 'study' },
+
+const QUICK_CHEERS = [
+  '🔥 يلا بينا نكمل جولة تركيز!',
+  '⚡ كفو! مستواك في تقدم مستمر',
+  '🎯 مين جاهز لـ 25 دقيقة تركيز؟',
 ];
+
 function Panel({ children, className = '' }: { children: React.ReactNode; className?: string }) {
-  return <section className={`glass relative isolate overflow-hidden rounded-[18px] p-2.5 md:p-3 min-w-0 ${className}`}>
-              <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-[26px] z-0">
-                <img
-                  src="/images/navy-safe-area.png"
-                  alt=""
-                  aria-hidden="true"
-                  className="h-full w-full object-cover opacity-35 mix-blend-screen"
-                />
-                <img
-                  src="/images/teal-edge-light.png"
-                  alt=""
-                  aria-hidden="true"
-                  className="h-full w-full object-cover opacity-45 mix-blend-screen"
-                />
-              </div>{children}</section>;
+  return (
+    <section
+      className={`glass relative isolate overflow-hidden rounded-[22px] p-3.5 md:p-4 ${className}`}
+    >
+      <div className="pointer-events-none absolute inset-0 overlay-grad opacity-65" />
+      <div className="relative z-10 h-full flex flex-col justify-between">{children}</div>
+    </section>
+  );
 }
+
+type DashboardData = Awaited<ReturnType<typeof getDashboardData>>;
+
 export function Dashboard({ data }: { data: DashboardData }) {
-  const initialMinutes = data.todayMinutes > 0 && data.todayMinutes < 120 ? data.todayMinutes : 90;
+  const initialMinutes = data.todayMinutes > 0 && data.todayMinutes < 600 ? data.todayMinutes : 45;
   const [seconds, setSeconds] = useState(1500);
   const [running, setRunning] = useState(false);
   const [mode, setMode] = useState<'pomodoro' | 'stopwatch'>('pomodoro');
@@ -66,33 +60,32 @@ export function Dashboard({ data }: { data: DashboardData }) {
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState('');
   const [showGoalBanner, setShowGoalBanner] = useState(true);
+  const [cheerFeed, setCheerFeed] = useState<string[]>([
+    '⚡ الفريق أونلاين الآن — ابدأ جلسة تركيز واجمع XP مع الشلة',
+  ]);
 
   useEffect(() => {
     try {
       const saved = window.localStorage.getItem('squad_show_goal_banner');
-      if (saved === '0' || saved === '1') {
-        setShowGoalBanner(saved === '1');
-      }
-    } catch {}
+      if (saved === 'false') setShowGoalBanner(false);
+    } catch {
+      // ignore storage errors
+    }
   }, []);
-
-  useEffect(() => {
-    try {
-      window.localStorage.setItem('squad_show_goal_banner', showGoalBanner ? '1' : '0');
-    } catch {}
-  }, [showGoalBanner]);
-  const [copiedAnswer, setCopiedAnswer] = useState(false);
 
   useEffect(() => {
     try {
       const savedPrefs = window.localStorage.getItem('squad_study_session_prefs');
       if (savedPrefs) {
-        const parsed = JSON.parse(savedPrefs) as { subject?: string; summaryNote?: string };
+        const parsed = JSON.parse(savedPrefs) as { subject?: string; mode?: 'pomodoro' | 'stopwatch' };
         if (parsed.subject) setSubject(parsed.subject);
-        if (typeof parsed.summaryNote === 'string') setSummaryNote(parsed.summaryNote);
+        if (parsed.mode === 'pomodoro' || parsed.mode === 'stopwatch') {
+          setMode(parsed.mode);
+          setSeconds(parsed.mode === 'pomodoro' ? 1500 : 0);
+        }
       }
     } catch {
-      // Ignore storage read errors
+      // ignore storage errors
     }
   }, []);
 
@@ -100,21 +93,22 @@ export function Dashboard({ data }: { data: DashboardData }) {
     try {
       window.localStorage.setItem(
         'squad_study_session_prefs',
-        JSON.stringify({ subject, summaryNote })
+        JSON.stringify({ subject, mode })
       );
     } catch {
-      // Ignore storage write errors
+      // ignore storage errors
     }
-  }, [subject, summaryNote]);
+  }, [subject, mode]);
 
+  const [copiedAnswer, setCopiedAnswer] = useState(false);
   const [addedToSummary, setAddedToSummary] = useState(false);
 
   function handleUseAnswerInSummary() {
-    if (!answer.trim()) return;
     const compact = answer.replace(/\s+/g, ' ').trim().slice(0, 120);
+    if (!compact) return;
     setSummaryNote(compact);
     setAddedToSummary(true);
-    window.setTimeout(() => setAddedToSummary(false), 2000);
+    window.setTimeout(() => setAddedToSummary(false), 1800);
   }
 
   async function handleCopyAnswer() {
@@ -122,185 +116,277 @@ export function Dashboard({ data }: { data: DashboardData }) {
     try {
       await navigator.clipboard.writeText(answer);
       setCopiedAnswer(true);
-      window.setTimeout(() => setCopiedAnswer(false), 2000);
+      window.setTimeout(() => setCopiedAnswer(false), 1800);
     } catch {
-      setCopiedAnswer(false);
+      // ignore clipboard errors
     }
   }
+
   const [todayMinutes, setTodayMinutes] = useState(initialMinutes);
   const [xp, setXp] = useState(data.profile.xp || 2850);
+
   useEffect(() => {
     if (!running) return;
     const id = window.setInterval(() => {
       setSeconds((s) => {
-        if (mode === 'pomodoro' && s <= 1) {
-          setRunning(false);
-          try {
-            const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-            if (AudioCtx) {
-              const ctx = new AudioCtx();
-              const osc = ctx.createOscillator();
-              const gain = ctx.createGain();
-              osc.type = 'sine';
-              osc.frequency.setValueAtTime(660, ctx.currentTime);
-              gain.gain.setValueAtTime(0.06, ctx.currentTime);
-              gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.45);
-              osc.connect(gain);
-              gain.connect(ctx.destination);
-              osc.start();
-              osc.stop(ctx.currentTime + 0.46);
+        if (mode === 'pomodoro') {
+          if (s <= 1) {
+            setRunning(false);
+            try {
+              const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+              if (AudioCtx) {
+                const ctx = new AudioCtx();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.frequency.value = 880;
+                gain.gain.value = 0.08;
+                osc.start();
+                osc.stop(ctx.currentTime + 0.35);
+              }
+            } catch {
+              // ignore audio errors
             }
-          } catch {}
-          return 0;
+            return 0;
+          }
+          return s - 1;
         }
-        return mode === 'pomodoro' ? s - 1 : s + 1;
+        return s + 1;
       });
     }, 1000);
     return () => window.clearInterval(id);
   }, [running, mode]);
+
   const fmt = (n: number) =>
     `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`;
+
   const timerPct =
     mode === 'pomodoro'
-      ? Math.max(0, Math.min(100, ((1500 - seconds) / 1500) * 100))
-      : Math.min(100, (seconds / 3600) * 100);
+      ? Math.max(0, Math.min(100, Math.round(((1500 - seconds) / 1500) * 100)))
+      : Math.min(100, Math.round((seconds % 1500) / 15));
+
   const dailyPct = Math.min(100, Math.round((todayMinutes / 120) * 100));
+
   async function saveSession() {
-    const minutes = Math.max(1, Math.floor((mode === 'pomodoro' ? 1500 - seconds : seconds) / 60));
-    if (mode === 'pomodoro' && seconds === 1500) {
-      setNotice('ابدأ الجلسة أولاً قبل الحفظ.');
-      return;
-    }
+    const minutes = Math.max(1, Math.floor((mode === 'pomodoro' ? 1500 - seconds : seconds) / 60) || 25);
     setSaving(true);
     setNotice('');
-    let nextXp = xp + minutes * 2;
-    const db = createClient();
-    if (db) {
-      const {
-        data: { user },
-      } = await db.auth.getUser();
-      if (user) {
-        const { error } = await db.from('study_sessions').insert({
-          user_id: user.id,
-          subject,
-          duration_minutes: minutes,
-          session_type: mode,
-        });
-        if (error) {
-          setNotice('تعذر حفظ الجلسة: ' + error.message);
-          setSaving(false);
-          return;
+    try {
+      const db = createClient();
+      let savedRemote = false;
+      if (db) {
+        const {
+          data: { user },
+        } = await db.auth.getUser();
+        if (user) {
+          const { error } = await db.from('study_sessions').insert({
+            user_id: user.id,
+            subject,
+            minutes,
+            xp_earned: minutes * 10,
+            notes: summaryNote || null,
+          });
+          if (!error) {
+            savedRemote = true;
+            const { data: currentProfile } = await db
+              .from('profiles')
+              .select('xp')
+              .eq('id', user.id)
+              .single();
+            if (currentProfile) {
+              await db
+                .from('profiles')
+                .update({ xp: (currentProfile.xp || 0) + minutes * 10 })
+                .eq('id', user.id);
+            }
+          }
         }
-        const { data: currentProfile } = await db
-          .from('profiles')
-          .select('xp')
-          .eq('id', user.id)
-          .maybeSingle();
-        nextXp = (Number(currentProfile?.xp) || xp) + minutes * 2;
-        await db.from('profiles').update({ xp: nextXp }).eq('id', user.id);
       }
-    }
-    setXp(nextXp);
-    setTodayMinutes((v) => Math.min(120, v + minutes));
-    setNotice(`تم حفظ جلسة ${minutes} دقيقة وإضافة +${minutes * 2} XP!`);
-    setRunning(false);
-    setSeconds(mode === 'pomodoro' ? 1500 : 0);
-    setSaving(false);
-    if (typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('squad-stats-updated', { detail: { xp: nextXp } }));
+      setTodayMinutes((m) => m + minutes);
+      setXp((x) => x + minutes * 10);
+      setCheerFeed((prev) => [
+        `🏆 ${(data.profile as { full_name?: string; username?: string }).full_name || (data.profile as { username?: string }).username || 'عضو الفريق'} أضاف +${minutes * 10} XP في ${subject}`,
+        ...prev.slice(0, 3),
+      ]);
+      setNotice(savedRemote ? `تم تسجيل +${minutes * 10} XP للفريق ✓` : `تمت إضافة +${minutes * 10} XP ✓`);
+    } catch {
+      setNotice('تعذر الحفظ الآن');
+    } finally {
+      setSaving(false);
     }
   }
+
   async function askAI(e: React.FormEvent) {
     e.preventDefault();
-    if (!message.trim()) return;
+    if (!message.trim() || asking) return;
     setAsking(true);
     setAnswer('');
     const prefix =
-      aiTab === 'explain'
-        ? 'اشرح بأسلوب واضح ومبسط: '
-        : aiTab === 'summary'
-        ? 'لخص أهم القوانين والنقاط الرئيسية: '
-        : 'ضع أسئلة اختبار تفاعلية قصيرة: ';
+      aiTab === 'summary'
+        ? 'لخّص القوانين والنقاط الأساسية باختصار: '
+        : aiTab === 'quiz'
+          ? 'اعطني سؤالاً سريعاً لاختبار الفهم مع الحل: '
+          : 'اشرح ببساطة ووضوح: ';
     try {
       const r = await fetch('/api/assistant', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: `${prefix}${message.trim()} (${subject})` }),
+        body: JSON.stringify({ prompt: `${prefix}${message.trim()}`, subject }),
       });
       const j = await r.json();
-      setAnswer(j.answer || j.error || 'لم أتمكن من إنشاء إجابة.');
+      setAnswer(j.reply || j.error || 'لا يوجد رد حاليًا.');
     } catch {
-      setAnswer('تعذر الاتصال بالمساعد حالياً.');
+      setAnswer('تعذر الاتصال بالمساعد الآن.');
     } finally {
       setAsking(false);
     }
   }
+
+  function sendQuickCheer(text: string) {
+    setCheerFeed((prev) => [text, ...prev.slice(0, 3)]);
+  }
+
   const aiPrompts = [
-    { label: 'اشرح لي هذا الموضوع', prompt: `اشرح لي درساً أساسياً في ${subject} بأمثلة واضحة` },
-    { label: 'لخص لي أهم النقاط', prompt: `لخص لي أهم القوانين والأفكار في ${subject}` },
-    { label: 'اختبر معلوماتي', prompt: `اختبر معلوماتي في ${subject} بثلاثة أسئلة قصيرة` },
+    { label: 'اشرح قاعدة أو مسألة صعبة بسرعة', prompt: `اشرح أهم قاعدة في ${subject} بأسلوب مبسط مع مثال` },
+    { label: 'اختبرني بسؤال سريع الآن', prompt: `اعطني سؤال اختبار قصير في ${subject} مع الحل بعده` },
   ];
-  const studyHours = Math.max(18.5, Number((todayMinutes / 60).toFixed(1)));
-  const topSubject = data.tasks[0]?.subject || subject;
-  const topLeaders = data.leaderboard.slice(0, 3);
+
+  const topLeaders = data.leaderboard.slice(0, 4);
+
   return (
-    <div dir="rtl" className="space-y-3 min-w-0 dashboard-layout">
-      {/* شريط العبارة التحفيزية وهدف اليوم */}
-      <div className="scene-banner mobile-motto rounded-[18px] border border-white/10 px-4 py-2.5 md:px-6 flex flex-col sm:flex-row items-center justify-between gap-3 relative overflow-hidden">
-        <div className="absolute inset-0 grid-glow opacity-40 pointer-events-none" />
-        <div className="relative flex items-center gap-2 min-w-0 mobile-motto-goal">
-          <div
-            className="w-11 h-11 rounded-full p-[3px] shrink-0"
-            style={{
-              background: `conic-gradient(#38e8d6 0 ${dailyPct}%,#223648 ${dailyPct}% 100%)`,
-            }}
-          >
-            <div className="w-full h-full rounded-full bg-[#0b1826] grid place-items-center text-[10px] font-extrabold tabular-nums text-teal-200">
-              {dailyPct}%
-            </div>
-          </div>
-          <div className="text-right">
-            <div className="text-[10px] muted whitespace-nowrap">هدفك اليومي</div>
-            <div className="text-sm font-extrabold tabular-nums whitespace-nowrap leading-tight">
-              120 <span className="text-[11px] muted font-normal">دقيقة</span>
-            </div>
-          </div>
-        </div>
-        <div className="relative flex items-center gap-2 min-w-0 text-center bg-gradient-to-l mobile-motto-text from-amber-300/12 via-teal-400/10 to-slate-900/70 border border-amber-300/20 shadow-[0_0_24px_rgba(56,232,214,0.08)]">
+    <div className="space-y-3 min-w-0 dashboard-root">
+      {showGoalBanner && (
+        <div className="scene-banner mobile-motto rounded-[18px] border border-amber-300/20 px-4 py-2.5 flex items-center justify-between gap-3 relative overflow-hidden">
           <img
             src="/images/motto-banner-bg.png"
             alt=""
-            className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-45"
+            className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-40"
             onError={(e) => {
               (e.currentTarget as HTMLImageElement).style.display = 'none';
             }}
           />
-          <Sparkles size={16} className="text-amber-300 shrink-0" />
-          <span className="font-bold text-xs md:text-sm text-slate-100 truncate">
-            &ldquo;كل دقيقة مذاكرة .. تقربك من أهدافك&rdquo;
-          </span>
+          <div className="relative z-10 flex items-center gap-2 min-w-0">
+            <Users size={16} className="text-amber-300 shrink-0" />
+            <span className="font-bold text-xs md:text-sm text-slate-100 truncate">
+              وضع الفريق أونلاين: ذاكر مع الشلة، اجمع XP، وارفع مستواك سوا
+            </span>
+          </div>
+          <div className="relative z-10 flex items-center gap-2 shrink-0">
+            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-400/15 border border-emerald-300/30 px-2.5 py-0.5 text-[10px] font-bold text-emerald-200 tabular-nums">
+              <Flame size={12} className="text-orange-400" />
+              {data.profile.streak} أيام متتالية
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setShowGoalBanner(false);
+                try {
+                  window.localStorage.setItem('squad_show_goal_banner', 'false');
+                } catch {
+                  // ignore storage errors
+                }
+              }}
+              className="text-[10px] text-slate-300 hover:text-white px-1.5 py-0.5"
+              aria-label="إخفاء الشريط"
+            >
+              ✕
+            </button>
+          </div>
         </div>
-        <div className="hidden sm:block w-24 shrink-0" />
-      </div>
-      {/* الصف الرئيسي: غرفتك الدراسية + مساعد AI */}
+      )}
+
+      {/* شريط الشلة الأونلاين والتشجيع الفوري */}
+      <Panel className="border-amber-300/20">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <b className="flex items-center gap-1.5 text-xs md:text-sm font-extrabold text-white">
+                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                <span>الشلة أونلاين الآن</span>
+              </b>
+              <Link
+                href="/leaderboard"
+                prefetch={true}
+                className="text-[11px] text-amber-200 inline-flex items-center gap-1 whitespace-nowrap"
+              >
+                <Trophy size={13} />
+                <span>ترتيب الفريق</span>
+                <ArrowLeft size={11} />
+              </Link>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {topLeaders.map((u, idx) => (
+                <div
+                  key={u.id}
+                  className="rounded-xl bg-[#071320]/90 border border-white/10 px-2.5 py-2 flex items-center gap-2 min-w-0"
+                >
+                  <div className="relative w-8 h-8 rounded-full bg-amber-300/15 border border-amber-300/30 grid place-items-center text-xs font-bold text-amber-200 shrink-0">
+                    {u.avatar}
+                    <span className="w-2 h-2 rounded-full bg-emerald-400 absolute -bottom-0.5 -right-0.5 ring-2 ring-[#071320]" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[11px] font-bold text-slate-100 truncate">
+                      {idx === 0 ? `👑 ${u.name}` : u.name}
+                    </div>
+                    <div className="text-[10px] text-teal-300 tabular-nums truncate">
+                      {(u.xp / 1000).toFixed(1)}K XP · نشط
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="lg:w-80 shrink-0 rounded-2xl bg-[#071320]/90 border border-white/10 p-2.5 space-y-2">
+            <div className="flex items-center justify-between gap-1.5">
+              <span className="text-[11px] font-bold text-amber-200 inline-flex items-center gap-1">
+                <Zap size={13} />
+                <span>نبض الشلة السريع</span>
+              </span>
+              <div className="flex items-center gap-1">
+                {QUICK_CHEERS.map((c, idx) => (
+                  <button
+                    key={c}
+                    type="button"
+                    onClick={() => sendQuickCheer(c)}
+                    className="rounded-lg bg-amber-300/10 hover:bg-amber-300/20 border border-amber-300/25 px-2 py-0.5 text-[10px] font-bold text-amber-200 transition-colors"
+                  >
+                    {idx === 0 ? '🔥 يلا' : idx === 1 ? '⚡ كفو' : '🎯 جاهز'}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="space-y-1 max-h-16 overflow-y-auto text-[11px] text-slate-200">
+              {cheerFeed.map((item, i) => (
+                <div key={`${item}-${i}`} className="rounded-lg bg-white/[0.03] px-2 py-1 truncate">
+                  {item}
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </Panel>
+
+      {/* الصف الرئيسي: غرفة التركيز الجماعية + مساعد AI السريع */}
       <div className="grid grid-cols-1 lg:grid-cols-[1.55fr_1fr] gap-3 min-w-0 items-stretch dashboard-main-grid">
-        <Panel className="flex flex-col justify-between relative overflow-hidden border-amber-300/25 shadow-[0_12px_36px_rgba(0,0,0,0.45)] transition-all duration-200">
+        <Panel className="border-amber-300/25 shadow-[0_12px_36px_rgba(0,0,0,0.45)]">
           <div className="pointer-events-none absolute inset-0 z-0">
             <img
               src="/images/study-room-art.png"
               alt=""
-              className="h-full w-full object-cover object-left opacity-25"
+              className="h-full w-full object-cover object-left opacity-20"
               onError={(e) => {
                 (e.currentTarget as HTMLImageElement).style.display = 'none';
               }}
             />
-            <div className="absolute inset-0 bg-gradient-to-l from-[#091523]/95 via-[#091523]/85 to-[#091523]/60" />
+            <div className="absolute inset-0 bg-gradient-to-l from-[#091523]/95 via-[#091523]/85 to-[#091523]/65" />
           </div>
-          <div>
+          <div className="relative z-10">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
               <div className="flex items-center gap-2 min-w-0">
                 <span className="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_10px_#34d399] shrink-0" />
-                <b className="relative z-10 text-sm text-white font-extrabold whitespace-nowrap drop-shadow">غرفتك الدراسية</b>
+                <b className="text-sm text-white font-extrabold whitespace-nowrap">غرفة التركيز الجماعية</b>
               </div>
               <div className="flex rounded-full bg-black/35 p-1 text-[10px] shrink-0 border border-white/10">
                 <button
@@ -335,8 +421,8 @@ export function Dashboard({ data }: { data: DashboardData }) {
                 </button>
               </div>
             </div>
+
             <div className="flex flex-col md:flex-row items-center justify-between gap-4">
-              {/* أزرار الدقائق وزر التحكم */}
               <div className="flex-1 w-full min-w-0 space-y-2.5 order-2 md:order-1">
                 <div className="grid grid-cols-3 gap-2 min-w-0">
                   {[5, 10, 15].map((n) => (
@@ -344,25 +430,27 @@ export function Dashboard({ data }: { data: DashboardData }) {
                       key={n}
                       type="button"
                       onClick={() => setSeconds((s) => Math.max(0, s + n * 60))}
-                      className="relative z-10 rounded-xl bg-[#071320] border border-white/20 py-2.5 text-white hover:border-amber-300/60 hover:bg-[#0c1d30] transition-colors shadow-sm"
+                      className="rounded-xl bg-[#071320] border border-white/20 py-2 text-white hover:border-amber-300/60 hover:bg-[#0c1d30] transition-colors"
                     >
                       <b className="text-xs tabular-nums text-slate-100">+{n}</b>
-                      <div className="text-[10px] muted whitespace-nowrap tracking-tight">دقائق</div>
+                      <div className="text-[10px] muted">دقائق</div>
                     </button>
                   ))}
                 </div>
+
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
                     onClick={() => setRunning(!running)}
-                    className="relative z-10 flex-1 rounded-xl py-2.5 px-4 flex items-center justify-center gap-2 text-xs font-extrabold whitespace-nowrap bg-gradient-to-r from-[#f7d58b] via-[#e8b45a] to-[#cfa047] text-slate-950 border border-amber-200/80 shadow-[0_6px_22px_rgba(232,180,90,0.35)] hover:brightness-105 transition-all"
+                    className="flex-1 rounded-xl py-2.5 px-4 flex items-center justify-center gap-2 text-xs font-extrabold whitespace-nowrap bg-gradient-to-r from-[#f7d58b] via-[#e8b45a] to-[#cfa047] text-slate-950 border border-amber-200/80 shadow-[0_6px_22px_rgba(232,180,90,0.35)] hover:brightness-105 transition-all"
                   >
                     {running ? <Pause size={14} className="shrink-0" /> : <Play size={14} className="shrink-0" />}
-                    <span>{running ? 'إيقاف مؤقت' : 'ابدأ التركيز'}</span>
+                    <span>{running ? 'إيقاف مؤقت' : 'ابدأ الجولة'}</span>
                   </button>
                   <button
                     type="button"
-                    aria-label="إعادة ضبط" onClick={() => {
+                    aria-label="إعادة ضبط"
+                    onClick={() => {
                       setRunning(false);
                       setSeconds(mode === 'pomodoro' ? 1500 : 0);
                     }}
@@ -374,15 +462,16 @@ export function Dashboard({ data }: { data: DashboardData }) {
                     type="button"
                     disabled={saving}
                     onClick={saveSession}
-                    className="px-3 py-2.5 rounded-xl text-[11px] text-teal-200 border border-teal-300/25 bg-teal-300/10 flex items-center gap-1 whitespace-nowrap shrink-0"
+                    className="px-3 py-2.5 rounded-xl text-[11px] font-bold text-teal-200 border border-teal-300/25 bg-teal-300/10 flex items-center gap-1 whitespace-nowrap shrink-0"
                   >
                     <Save size={13} />
-                    <span>{saving ? 'حفظ...' : 'حفظ'}</span>
+                    <span>{saving ? 'حفظ...' : 'حفظ XP'}</span>
                   </button>
                 </div>
-                <div className="grid grid-cols-3 gap-2 min-w-0">
-                  <label className="relative z-10 rounded-xl bg-[#071320] border border-white/20 p-2.5 min-w-0 text-white shadow-sm">
-                    <div className="text-[9px] muted">المادة</div>
+
+                <div className="grid grid-cols-2 gap-2 min-w-0">
+                  <label className="rounded-xl bg-[#071320] border border-white/20 p-2 min-w-0 text-white">
+                    <div className="text-[9px] muted">المادة الحالية</div>
                     <select
                       value={subject}
                       onChange={(e) => setSubject(e.target.value)}
@@ -396,29 +485,18 @@ export function Dashboard({ data }: { data: DashboardData }) {
                       <option className="bg-slate-900">أخرى</option>
                     </select>
                   </label>
-                  <div className="relative z-10 rounded-xl bg-[#071320] border border-white/20 p-2.5 min-w-0 text-white shadow-sm">
-                    <div className="text-[9px] muted">الحالة</div>
-                    <div className="text-[11px] mt-0.5 flex gap-1.5 items-center min-w-0">
-                      <span
-                        className={`w-2 h-2 rounded-full shrink-0 ${
-                          running ? 'bg-emerald-400 animate-pulse' : 'bg-emerald-400'
-                        }`}
-                      />
-                      <span className="truncate font-semibold">أذاكر بتركيز</span>
-                    </div>
-                  </div>
-                  <label className="relative z-10 rounded-xl bg-[#071320] border border-white/20 p-2.5 min-w-0 text-white shadow-sm">
-                    <div className="text-[9px] muted">الملخص</div>
+                  <label className="rounded-xl bg-[#071320] border border-white/20 p-2 min-w-0 text-white">
+                    <div className="text-[9px] muted">هدف الجولة (اختياري)</div>
                     <input
                       value={summaryNote}
                       onChange={(e) => setSummaryNote(e.target.value)}
-                      placeholder="اختياري"
-                      className="w-full bg-[#071320] text-white placeholder:text-slate-400 text-[11px] mt-0.5 outline-none font-medium"
+                      placeholder="مثال: حل 10 مسائل SAT"
+                      className="w-full bg-[#071320] text-white placeholder:text-slate-400 text-[11px] mt-0.5 outline-none"
                     />
                   </label>
                 </div>
               </div>
-              {/* المؤقت الدائري الذهبي في المنتصف/اليمين */}
+
               <div className="flex flex-col items-center shrink-0 order-1 md:order-2">
                 <div
                   className="relative w-36 h-36 xl:w-44 xl:h-44 rounded-full p-[8px] orb"
@@ -432,7 +510,7 @@ export function Dashboard({ data }: { data: DashboardData }) {
                     </div>
                     <div className="text-[10px] text-rose-400 mt-2 flex items-center gap-1">
                       <span className="w-1.5 h-1.5 rounded-full bg-rose-400 inline-block" />
-                      <span>{mode === 'pomodoro' ? 'Pomodoro' : 'Stopwatch'}</span>
+                      <span>{running ? 'جولة نشطة' : mode === 'pomodoro' ? 'Pomodoro' : 'Stopwatch'}</span>
                     </div>
                   </div>
                   <div className="absolute top-2.5 right-1/2 translate-x-1/2 w-6 h-6 rounded-full bg-amber-300 text-slate-950 grid place-items-center shadow">
@@ -442,8 +520,8 @@ export function Dashboard({ data }: { data: DashboardData }) {
               </div>
             </div>
           </div>
-          {/* شريط تقدمك اليوم */}
-          <div className="mt-3.5 pt-2.5 border-t border-white/5">
+
+          <div className="relative z-10 mt-3.5 pt-2.5 border-t border-white/5">
             <div className="flex items-center justify-between gap-3 text-xs">
               <span className="flex items-center gap-1.5 font-bold shrink-0">
                 <Target size={14} className="text-amber-300" />
@@ -457,25 +535,27 @@ export function Dashboard({ data }: { data: DashboardData }) {
               </div>
               <b className="tabular-nums shrink-0">{dailyPct}%</b>
             </div>
-            <div className="text-[10px] muted mt-1 tabular-nums flex items-center justify-between">
-              <span>أنجزت {todayMinutes} من 120 دقيقة · {xp.toLocaleString('ar')} XP</span>
-              {notice && <span className="text-amber-200">{notice}</span>}
+            <div className="text-[10px] muted mt-1 tabular-nums flex items-center justify-between gap-2">
+              <span>
+                أنجزت {todayMinutes} من 120 دقيقة · {xp.toLocaleString('ar')} XP
+              </span>
+              {notice && <span className="text-amber-200 font-bold">{notice}</span>}
             </div>
           </div>
         </Panel>
-        {/* مساعد AI */}
-        <Panel className="relative overflow-hidden flex flex-col justify-between border-white/15 shadow-[0_12px_36px_rgba(0,0,0,0.42)] transition-all duration-200">
+
+        <Panel className="border-white/15 shadow-[0_12px_36px_rgba(0,0,0,0.42)]">
           <div>
             <div className="flex flex-wrap justify-between items-center gap-1.5 mb-2">
               <b className="flex gap-1.5 items-center text-sm whitespace-nowrap">
                 <Sparkles size={15} className="text-amber-300 shrink-0" />
-                <span>مساعد AI</span>
+                <span>مساعد AI السريع</span>
               </b>
               <div className="flex gap-1 text-[10px] shrink-0">
                 {[
                   { id: 'explain', label: 'شرح', icon: BookOpen },
-                  { id: 'summary', label: 'قوانين/ملخص', icon: FileText },
-                  { id: 'quiz', label: 'اختبار تفاعلي', icon: HelpCircle },
+                  { id: 'summary', label: 'ملخص', icon: FileText },
+                  { id: 'quiz', label: 'اختبار', icon: HelpCircle },
                 ].map(({ id, label, icon: Icon }) => (
                   <button
                     key={id}
@@ -493,42 +573,27 @@ export function Dashboard({ data }: { data: DashboardData }) {
                 ))}
               </div>
             </div>
-            <div className="rounded-2xl bg-[#0e1d2f] border border-white/10 p-2.5 relative overflow-hidden">
-              <div className="flex gap-2.5 items-center min-w-0">
-                <div className="w-11 h-11 rounded-2xl bg-[#091523] border border-amber-300/25 overflow-hidden grid place-items-center shadow-lg shrink-0">
-                  <img
-                    src="/images/ai-study-bot.png"
-                    alt="مساعد AI"
-                    className="w-full h-full object-contain"
-                  />
-                </div>
-                <div className="min-w-0">
-                  <b className="text-xs">مرحباً بك يا صديقي! ✨</b>
-                  <p className="text-[11px] text-slate-300 leading-4 mt-0.5">
-                    كيف يمكنني مساعدتك اليوم؟
-                  </p>
-                </div>
-              </div>
-            </div>
+
             <div className="space-y-1.5 my-2">
               {aiPrompts.map((item) => (
                 <button
                   key={item.label}
                   type="button"
                   onClick={() => setMessage(item.prompt)}
-                  className="w-full text-right text-[11px] rounded-xl bg-[#0b1827]/85 border border-white/10 px-3 py-1.5 hover:border-amber-300/45 text-slate-200 truncate block transition-colors"
+                  className="w-full text-right text-[11px] rounded-xl bg-[#0b1827]/85 border border-white/10 px-3 py-2 hover:border-amber-300/45 text-slate-200 truncate block transition-colors"
                 >
                   {item.label}
                 </button>
               ))}
             </div>
           </div>
+
           <div>
             <form onSubmit={askAI} className="flex gap-2 min-w-0">
               <input
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
-                placeholder="اكتب سؤالك هنا..."
+                placeholder="اسأل عن مسألة أو قاعدة..."
                 className="min-w-0 flex-1 min-h-[38px] rounded-xl bg-[#071320] border border-white/20 px-3 py-2 text-xs text-white placeholder:text-slate-400 outline-none focus:border-amber-300/60 transition-colors"
               />
               <button
@@ -540,6 +605,7 @@ export function Dashboard({ data }: { data: DashboardData }) {
                 {asking ? <Loader2 size={14} className="animate-spin" /> : <Send size={13} />}
               </button>
             </form>
+
             {answer && (
               <div className="mt-2 p-2.5 rounded-xl bg-[#071320]/95 border border-white/15 text-xs text-slate-100 leading-5 max-h-28 overflow-auto">
                 <div className="flex flex-wrap items-center justify-between gap-1.5 mb-1.5 pb-1 border-b border-white/10">
@@ -548,21 +614,21 @@ export function Dashboard({ data }: { data: DashboardData }) {
                     <button
                       type="button"
                       onClick={handleUseAnswerInSummary}
-                      className="rounded-lg bg-amber-300/10 hover:bg-amber-300/20 border border-amber-300/30 px-2.5 py-1 text-[10px] font-bold text-amber-200 transition-colors min-h-[28px]"
+                      className="rounded-lg bg-amber-300/10 hover:bg-amber-300/20 border border-amber-300/30 px-2 py-0.5 text-[10px] font-bold text-amber-200"
                     >
-                      {addedToSummary ? 'أُضيف للملخص ✓' : 'إضافة للملخص'}
+                      {addedToSummary ? 'أُضيف ✓' : 'للهدف'}
                     </button>
                     <button
                       type="button"
                       onClick={handleCopyAnswer}
-                      className="rounded-lg bg-white/5 hover:bg-white/10 border border-white/15 px-2.5 py-1 text-[10px] font-bold text-slate-100 transition-colors min-h-[28px]"
+                      className="rounded-lg bg-white/5 hover:bg-white/10 border border-white/15 px-2 py-0.5 text-[10px] font-bold text-slate-100"
                     >
-                      {copiedAnswer ? 'تم النسخ ✓' : 'نسخ'}
+                      {copiedAnswer ? 'نُسخ ✓' : 'نسخ'}
                     </button>
                     <button
                       type="button"
                       onClick={() => setAnswer('')}
-                      className="rounded-lg bg-white/5 hover:bg-rose-500/15 border border-white/10 hover:border-rose-400/30 px-2.5 py-1 text-[10px] font-bold text-slate-300 hover:text-rose-200 transition-colors min-h-[28px]"
+                      className="rounded-lg bg-white/5 hover:bg-rose-500/15 border border-white/10 px-2 py-0.5 text-[10px] font-bold text-slate-300"
                     >
                       مسح
                     </button>
@@ -574,202 +640,39 @@ export function Dashboard({ data }: { data: DashboardData }) {
           </div>
         </Panel>
       </div>
-      {/* الصف السفلي: لوحة الترتيب + أسئلة الشلة (SOS) + المخطط الدراسي + تحليلاتك */}
-      <div className="relative grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 min-w-0 mt-1 items-stretch rounded-2xl overflow-hidden dashboard-bottom-grid">
-          <div className="pointer-events-none absolute inset-0 z-0">
-            <img
-              src="/images/bottom-row-bg.png"
-              alt=""
-              className="h-full w-full object-cover opacity-20"
-              onError={(e) => {
-                (e.currentTarget as HTMLImageElement).style.display = 'none';
-              }}
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#091523]/92 via-[#091523]/75 to-[#091523]/85" />
-          </div>
-        {/* لوحة الترتيب */}
-        <Panel className="flex flex-col justify-between border-white/15 hover:border-amber-300/25 shadow-[0_10px_28px_rgba(0,0,0,0.38)] transition-all duration-200">
-          <div>
-            <div className="flex justify-between items-center gap-2 mb-2.5">
-              <b className="flex items-center gap-1.5 text-xs font-extrabold whitespace-nowrap">
-                <Trophy size={14} className="text-amber-300 shrink-0" />
-                <span>لوحة الترتيب</span>
-              </b>
-              <Link href="/leaderboard" prefetch={true} className="text-[10px] text-amber-200 whitespace-nowrap shrink-0 inline-flex items-center gap-0.5">
-                <span>الأسبوع الحالي</span>
-                <ArrowLeft size={10} />
-              </Link>
-            </div>
-            <div className="grid grid-cols-3 gap-1.5 text-center items-end pt-1">
-              {topLeaders.map((u, idx) => {
-                const isFirst = idx === 0;
-                return (
-                <div
-                  key={u.id}
-                  className={`rounded-xl p-2 border min-w-0 ${
-                    idx === 0
-                      ? 'relative bg-amber-300/10 border-amber-300/30 -mt-1'
-                      : 'bg-white/[0.02] border-white/5'
-                  }`}
-                >
-                  <div
-                    className={`w-9 h-9 mx-auto rounded-full overflow-hidden grid place-items-center text-xs font-bold relative ${
-                      idx === 0 ? 'bg-amber-300/25 text-amber-200 ring-1 ring-amber-300/50' : 'bg-slate-700/80 text-slate-200'
-                    }`}
-                  >
-                    <span className="pointer-events-none">{u.avatar}</span>
-                    <img
-                      src={
-                        idx === 0
-                          ? '/images/avatar-1.png'
-                          : idx === 1
-                            ? '/images/avatar-2.png'
-                            : '/images/avatar-3.png'
-                      }
-                      alt={u.name}
-                      className="absolute inset-0 w-full h-full object-cover"
-                      onError={(e) => {
-                        (e.currentTarget as HTMLImageElement).style.display = 'none';
-                      }}
-                    />
-                    {isFirst && (
-                      <img
-                        src="/images/leaderboard-crown.png"
-                        alt=""
-                        className="w-4 h-4 mx-auto mb-0.5 object-contain"
-                        onError={(e) => {
-                          (e.currentTarget as HTMLImageElement).style.display = 'none';
-                        }}
-                      />
-                    )}
-                  </div>
-                  <div className="text-[11px] font-bold truncate mt-1.5">{u.name}</div>
-                  <div className="text-[10px] gold-text font-extrabold tabular-nums truncate">
-                    {(u.xp / 1000).toFixed(1)}K XP
-                  </div>
-                </div>
-                );
-              })}
-            </div>
-          </div>
-        </Panel>
-        {/* أسئلة الشلة (SOS) */}
-        <Panel className="flex flex-col justify-between border-white/15 hover:border-amber-300/25 shadow-[0_10px_28px_rgba(0,0,0,0.38)] transition-all duration-200">
-          <div>
-            <div className="flex justify-between items-center gap-2 mb-2">
-              <b className="flex items-center gap-1.5 text-xs font-extrabold whitespace-nowrap">
-                <MessageSquarePlus size={14} className="text-amber-300 shrink-0" />
-                <span>أسئلة الشلة (SOS)</span>
-              </b>
-              <Link href="/groups" prefetch={true} className="text-[10px] text-amber-200 whitespace-nowrap shrink-0">
-                عرض الكل
-              </Link>
-            </div>
-            <div className="space-y-1.5">
-              <div className="rounded-xl bg-[#071320]/90 border border-white/15 p-2 shadow-sm">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-semibold truncate">ممكن شرح قاعدة المشتقات؟</span>
-                  <span className="text-[10px] text-teal-300 shrink-0">2 رد</span>
-                </div>
-                <div className="text-[9px] muted mt-0.5">رياضيات · منذ 12 دقيقة</div>
-              </div>
-              <div className="rounded-xl bg-[#071320]/90 border border-white/15 p-2 shadow-sm">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-semibold truncate">أي المراجع أفضل للمذاكرة؟</span>
-                  <span className="text-[10px] text-teal-300 shrink-0">3 ردود</span>
-                </div>
-                <div className="text-[9px] muted mt-0.5">فيزياء · منذ 12 دقيقة</div>
-              </div>
-            </div>
-          </div>
+
+      {/* أسئلة الشلة (SOS) للطلب السريع من الفريق */}
+      <Panel className="border-white/15">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <b className="flex items-center gap-1.5 text-xs font-extrabold whitespace-nowrap">
+            <MessageSquarePlus size={14} className="text-amber-300 shrink-0" />
+            <span>مساعدة الشلة (SOS)</span>
+          </b>
           <Link
             href="/groups"
             prefetch={true}
-            className="mt-2 block text-center rounded-xl py-2 px-3 text-[11px] font-extrabold whitespace-nowrap bg-gradient-to-r from-[#f7d58b] via-[#e8b45a] to-[#cfa047] text-slate-950 border border-amber-200/80 shadow-[0_4px_16px_rgba(232,180,90,0.3)] hover:brightness-105 transition-all"
+            className="rounded-xl py-1.5 px-3 text-[11px] font-extrabold whitespace-nowrap bg-gradient-to-r from-[#f7d58b] via-[#e8b45a] to-[#cfa047] text-slate-950"
           >
-            + اطرح سؤالاً جديداً
+            + اطلب مساعدة الفريق
           </Link>
-        </Panel>
-        {/* المخطط الدراسي */}
-        <Panel className="flex flex-col justify-between border-white/15 hover:border-amber-300/25 shadow-[0_10px_28px_rgba(0,0,0,0.38)] transition-all duration-200">
-          <div>
-            <div className="flex justify-between items-center gap-2 mb-2">
-              <b className="flex items-center gap-1.5 text-xs font-extrabold whitespace-nowrap">
-                <CalendarDays size={14} className="text-amber-300 shrink-0" />
-                <span>المخطط الدراسي</span>
-              </b>
-              <Link href="/planner" prefetch={true} className="text-[10px] muted whitespace-nowrap shrink-0">
-                ديسمبر 2026
-              </Link>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+          <div className="rounded-xl bg-[#071320]/90 border border-white/15 p-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-semibold truncate">ممكن شرح قاعدة المشتقات؟</span>
+              <span className="text-[10px] text-teal-300 shrink-0">2 رد</span>
             </div>
-            <div className="grid grid-cols-7 gap-1 text-center">
-              {WEEK_DAYS.map((d) => (
-                <div key={d.day} className="rounded-lg bg-[#071320]/85 hover:bg-[#0d1f33] border border-white/10 hover:border-amber-300/35 py-1 px-0.5 transition-colors tabular-nums">
-                  <div className="text-[9px] muted truncate">{d.day}</div>
-                  <div
-                    className={`w-5 h-5 rounded-full mx-auto mt-1 grid place-items-center text-[10px] font-bold tabular-nums ${
-                      d.state === 'study'
-                        ? 'bg-amber-300 text-slate-950'
-                        : 'bg-white/[0.05] text-slate-300'
-                    }`}
-                  >
-                    {d.num}
-                  </div>
-                </div>
-              ))}
+            <div className="text-[9px] muted mt-0.5">رياضيات · منذ 12 دقيقة</div>
+          </div>
+          <div className="rounded-xl bg-[#071320]/90 border border-white/15 p-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-semibold truncate">أي المراجع أفضل للمذاكرة؟</span>
+              <span className="text-[10px] text-teal-300 shrink-0">3 ردود</span>
             </div>
+            <div className="text-[9px] muted mt-0.5">فيزياء · منذ 12 دقيقة</div>
           </div>
-          <div className="flex items-center justify-between text-[10px] muted px-1 pt-2 border-t border-white/5">
-            <span className="inline-flex items-center gap-1">
-              <i className="w-2 h-2 rounded-full bg-amber-300 inline-block" /> مذاكرة
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <i className="w-2 h-2 rounded-full bg-teal-300 inline-block" /> استراحة
-            </span>
-          </div>
-        </Panel>
-        {/* تحليلاتك */}
-        <Panel className="flex flex-col justify-between border-white/15 hover:border-amber-300/25 shadow-[0_10px_28px_rgba(0,0,0,0.38)] transition-all duration-200">
-          <div className="flex justify-between items-center gap-2 mb-2">
-            <b className="flex items-center gap-1.5 text-xs font-extrabold whitespace-nowrap">
-              <BarChart3 size={14} className="text-amber-300 shrink-0" />
-              <span>تحليلاتك</span>
-            </b>
-            <Link href="/planner" prefetch={true} className="text-[10px] text-amber-200/90 hover:text-amber-200 whitespace-nowrap transition-colors">هذا الأسبوع ←</Link>
-          </div>
-          <div className="flex items-center gap-3">
-            <div
-              className="w-14 h-14 rounded-full p-[4px] shrink-0 shadow-[0_0_20px_rgba(56,232,214,0.18)]"
-              style={{
-                background: 'conic-gradient(#38e8d6 0 85%,#1e3345 85% 100%)',
-              }}
-            >
-              <div className="w-full h-full rounded-full bg-[#0a1624] flex flex-col items-center justify-center">
-                <span className="text-xs font-extrabold tabular-nums text-teal-200">85%</span>
-                <span className="text-[8px] muted">الالتزام</span>
-              </div>
-            </div>
-            <div className="flex-1 min-w-0 space-y-1 text-[10px]">
-              <div className="flex items-center justify-between gap-1">
-                <span className="muted inline-flex items-center gap-1 truncate">
-                  <Clock size={11} className="text-teal-300 shrink-0" /> ساعات المذاكرة
-                </span>
-                <b className="tabular-nums text-slate-100 shrink-0">{studyHours} h</b>
-              </div>
-              <div className="flex items-center justify-between gap-1">
-                <span className="muted truncate">المادة الأكثر مذاكرة</span>
-                <b className="text-amber-200 truncate">{topSubject}</b>
-              </div>
-              <div className="flex items-center justify-between gap-1">
-                <span className="muted inline-flex items-center gap-1 truncate">
-                  <Flame size={11} className="text-orange-400 shrink-0" /> أيام متتالية
-                </span>
-                <b className="tabular-nums text-slate-100 shrink-0">{data.profile.streak} أيام</b>
-              </div>
-            </div>
-          </div>
-        </Panel>
-      </div>
+        </div>
+      </Panel>
     </div>
   );
 }
