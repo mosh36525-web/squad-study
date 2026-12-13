@@ -1,0 +1,37 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root { color-scheme: dark; }
+html, body { min-height: 100%; }
+body {
+  background-color: #070B0E;
+  color: #E6ECF8;
+  font-family: 'Segoe UI', Tahoma, 'Noto Sans Arabic', system-ui, sans-serif;
+  background-image:
+    radial-gradient(60rem 38rem at 12% -12%, rgba(16,185,129,.16), transparent 60%),
+    radial-gradient(46rem 30rem at 100% 105%, rgba(20,184,166,.12), transparent 60%),
+    radial-gradient(34rem 22rem at 100% 0%, rgba(139,92,246,.07), transparent 60%);
+  background-attachment: fixed;
+}
+::selection { background: rgba(34,211,238,.35); }
+
+@layer components {
+  .glass {
+    background: linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,.02));
+    border: 1px solid rgba(255,255,255,.07);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    box-shadow: 0 10px 40px -14px rgba(0,0,0,.65), inset 0 1px 0 rgba(255,255,255,.07);
+  }
+  .btn { @apply rounded-xl px-3.5 py-2 text-sm font-semibold transition duration-150 hover:brightness-110 active:scale-95 disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-400; }
+  .btn-jade { @apply btn bg-gradient-to-br from-emerald-400 to-cyan-500 text-ink; }
+  .btn-gold { @apply btn bg-gradient-to-br from-amber-400 to-amber-500 text-ink; }
+  .btn-violet { @apply btn bg-gradient-to-br from-violet-500 to-cyan-500 text-white; }
+  .btn-ghost { @apply btn border border-white/10 bg-white/5 text-slate-200 hover:bg-white/10; }
+  .input { @apply w-full rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm text-slate-100 outline-none placeholder:text-slate-500 focus:border-cyan-400/60; }
+  .chip { @apply inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-xs; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+@keyframes pop { from { transform: translateY(8px) scale(.96); opacity: 0 } to { transform: none; opacity: 1 } }
+.pop { animation: pop .25s ease-out; }

@@ -1,0 +1,459 @@
+'use client';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { AiCtx, Member, Profile } from '@/lib/types';
+import { tr, type K, type Lang } from '@/lib/i18n';
+import { useLocal } from '@/lib/useLocal';
+import { useRoom } from '@/lib/useRoom';
+import { SOUNDS, useAmbient } from '@/lib/ambient';
+import { createSquad, getSquad, members as fetchMembers, pushProfile } from '@/lib/db';
+import { supabase } from '@/lib/supabase';
+import { effStreak, fmt, lvl, lvlBase, today, uid, ymd } from '@/lib/util';
+import { Av, Card, Ring, Sheet } from './ui';
+import RoomPanel from './RoomPanel';
+import { AiPanel, Quiz } from './Ai';
+
+type Data = {
+  log: Record<string, number>;
+  todos: { id: string; text: string; done: boolean }[];
+  goals: { id: string; text: string; done: boolean }[];
+  session: { goal: string; subject: string };
+  daily: { date: string; todos: number; quiz: boolean; claimed: string[] };
+};
+const INIT: Data = { log: {}, todos: [], goals: [], session: { goal: '', subject: '' }, daily: { date: '', todos: 0, quiz: false, claimed: [] } };
+type PT = { mode: 'pomodoro' | 'stopwatch'; running: boolean; base: number; since: number };
+type Panel = null | 'room' | 'ai' | 'shop' | 'settings' | 'quiz';
+const SHOP = [
+  { id: '🔥', name: 'Streak flame', price: 50 }, { id: '🦉', name: 'Night owl', price: 80 },
+  { id: '🚀', name: 'Rocket', price: 120 }, { id: '👑', name: 'Crown', price: 200 }, { id: '🧠', name: 'Big brain', price: 300 },
+];
+
+export default function Home({ profile, setProfile, lang, setLang, onSignOut }: {
+  profile: Profile; setProfile: (f: (p: Profile) => Profile) => void; lang: Lang; setLang: (l: Lang) => void; onSignOut: () => void;
+}) {
+  const T = (k: K) => tr(lang, k);
+  const [data, setData] = useLocal<Data>('squad.data.' + profile.code, INIT);
+  const room = useRoom(profile);
+  const amb = useAmbient();
+  const [panel, setPanel] = useState<Panel>(null);
+  const [menu, setMenu] = useState(false);
+  const [zen, setZen] = useState(false);
+  const [toast, setToast] = useState('');
+  const [online, setOnline] = useState(true);
+  const [now, setNow] = useState(() => Date.now());
+  const [tab, setTab] = useState<'room' | 'pomodoro' | 'stopwatch'>('pomodoro');
+  const [pomMin, setPomMin] = useState(25);
+  const [pt, setPt] = useState<PT>({ mode: 'pomodoro', running: false, base: 25 * 60, since: 0 });
+  const [quizMin, setQuizMin] = useState(0);
+  const [mem, setMem] = useState<Member[]>([]);
+  const [todoIn, setTodoIn] = useState('');
+  const [goalIn, setGoalIn] = useState('');
+  const [sgIn, setSgIn] = useState('');
+  const [sqName, setSqName] = useState('');
+  const [sqCode, setSqCode] = useState('');
+  const doneRoom = useRef(0);
+  const dataRef = useRef(data);
+  useEffect(() => { dataRef.current = data; });
+
+  const notify = useCallback((s: string) => { setToast(s); setTimeout(() => setToast(''), 2800); }, []);
+  const daily = data.daily.date === today() ? data.daily : { date: today(), todos: 0, quiz: false, claimed: [] as string[] };
+  const ctx: AiCtx = { name: profile.name, age: profile.age, grade: profile.grade, curriculum: profile.curriculum, subject: data.session.subject, goal: data.session.goal, lang };
+
+  useEffect(() => { const i = setInterval(() => setNow(Date.now()), 500); return () => clearInterval(i); }, []);
+  useEffect(() => {
+    const on = () => setOnline(true), off = () => setOnline(false);
+    setOnline(navigator.onLine);
+    window.addEventListener('online', on); window.addEventListener('offline', off);
+    return () => { window.removeEventListener('online', on); window.removeEventListener('offline', off); };
+  }, []);
+  // Debounced cloud sync; retried automatically when connection returns.
+  useEffect(() => {
+    if (!online) return;
+    const t = setTimeout(() => { void pushProfile(profile); }, 1500);
+    return () => clearTimeout(t);
+  }, [profile, online]);
+  useEffect(() => {
+    if (!profile.squadId || !supabase) return;
+    const load = () => { void fetchMembers(profile.squadId as string).then(setMem); };
+    load();
+    const i = setInterval(load, 30000);
+    return () => clearInterval(i);
+  }, [profile.squadId, online]);
+
+  const finish = useCallback((min: number) => {
+    const m = Math.round(min);
+    if (m < 1) return;
+    const t = today();
+    setData((d) => ({ ...d, log: { ...d.log, [t]: (d.log[t] || 0) + m } }));
+    setProfile((p) => {
+      const streak = p.lastStudy === t ? p.streak : p.lastStudy === ymd(-1) ? p.streak + 1 : 1;
+      return { ...p, xp: p.xp + m * 2, coins: p.coins + m, streak, lastStudy: t };
+    });
+    notify(`+${m * 2} XP · +${m} 🪙`);
+    if (dataRef.current.session.goal.trim()) { setQuizMin(m); setPanel('quiz'); }
+  }, [setData, setProfile, notify]);
+
+  // personal timer values
+  const pv = pt.mode === 'pomodoro' ? pt.base - (pt.running ? (now - pt.since) / 1000 : 0) : pt.base + (pt.running ? (now - pt.since) / 1000 : 0);
+  const resetPt = (mode: PT['mode'], min = pomMin) => setPt({ mode, running: false, base: mode === 'pomodoro' ? min * 60 : 0, since: 0 });
+  useEffect(() => {
+    if (pt.running && pt.mode === 'pomodoro' && pv <= 0) { finish(pomMin); resetPt('pomodoro'); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [now]);
+  // room timer values
+  const rLeft = room.timer ? room.timer.duration - (now - room.timer.startedAt) / 1000 : 0;
+  useEffect(() => {
+    if (room.timer && rLeft <= 0 && doneRoom.current !== room.timer.startedAt) {
+      doneRoom.current = room.timer.startedAt;
+      if (room.timer.kind === 'focus') finish(room.timer.duration / 60); else notify('Break is over. Back to it!');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [now]);
+
+  const level = lvl(profile.xp);
+  const pctXp = (profile.xp - lvlBase(level)) / (lvlBase(level + 1) - lvlBase(level));
+  const streak = effStreak(profile.streak, profile.lastStudy);
+  const peers = Object.values(room.peers);
+  const scroll = (id: string) => { document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); setMenu(false); };
+  const week = Array.from({ length: 7 }, (_, i) => data.log[ymd(i - 6)] || 0);
+  const heat = Array.from({ length: 28 }, (_, i) => ({ d: ymd(i - 27), m: data.log[ymd(i - 27)] || 0 }));
+  const heatCls = (m: number) => (m === 0 ? 'bg-white/5' : m < 25 ? 'bg-emerald-500/40' : m < 60 ? 'bg-cyan-400/60' : m < 120 ? 'bg-violet-500/70' : 'bg-amber-400');
+  const memAll = mem.length ? mem : [{ code: profile.code, name: profile.name, avatar: profile.avatar, xp: profile.xp, streak: profile.streak, lastStudy: profile.lastStudy }];
+  const squadStreak = profile.squadId ? Math.min(...memAll.map((m) => effStreak(m.code === profile.code ? profile.streak : m.streak, m.code === profile.code ? profile.lastStudy : m.lastStudy))) : 0;
+  const buddy = mem.find((m) => m.code === profile.buddy);
+
+  const quests = [
+    { id: 'focus', label: 'Focus for 25 minutes', goal: 25, val: data.log[today()] || 0, coins: 30, xp: 40 },
+    { id: 'todo', label: 'Finish 3 tasks', goal: 3, val: daily.todos, coins: 20, xp: 30 },
+    { id: 'quiz', label: 'Pass a mastery check', goal: 1, val: daily.quiz ? 1 : 0, coins: 40, xp: 50 },
+  ];
+  const claim = (q: (typeof quests)[number]) => {
+    setData((d) => ({ ...d, daily: { ...(d.daily.date === today() ? d.daily : daily), claimed: [...daily.claimed, q.id] } }));
+    setProfile((p) => ({ ...p, xp: p.xp + q.xp, coins: p.coins + q.coins }));
+    notify(`Quest complete! +${q.xp} XP · +${q.coins} 🪙`);
+  };
+  const toggleTodo = (id: string) => setData((d) => {
+    const t = d.todos.find((x) => x.id === id);
+    const gain = t && !t.done ? 1 : 0;
+    return { ...d, todos: d.todos.map((x) => (x.id === id ? { ...x, done: !x.done } : x)), daily: { ...(d.daily.date === today() ? d.daily : daily), todos: (d.daily.date === today() ? d.daily.todos : 0) + gain } };
+  });
+
+  async function doCreateSquad() {
+    if (!sqName.trim()) return;
+    const code = await createSquad(sqName.trim());
+    if (!code) { notify(supabase ? 'Could not create squad. Check your connection.' : 'Squads need Supabase. Add your keys to .env.local.'); return; }
+    setProfile((p) => ({ ...p, squadId: code, squadName: sqName.trim() }));
+    setSqName('');
+  }
+  async function doJoin() {
+    const sq = await getSquad(sqCode.trim().toUpperCase());
+    if (!sq) { notify('Squad code not found.'); return; }
+    setProfile((p) => ({ ...p, squadId: sq.code, squadName: sq.name }));
+    setSqCode('');
+  }
+
+  const NAV: { icon: string; label: string; act: () => void }[] = [
+    { icon: '🏠', label: T('home'), act: () => { setPanel(null); window.scrollTo({ top: 0, behavior: 'smooth' }); setMenu(false); } },
+    { icon: '🎓', label: T('room'), act: () => { setPanel('room'); setMenu(false); } },
+    { icon: '✨', label: T('ai'), act: () => { setPanel('ai'); setMenu(false); } },
+    { icon: '🤝', label: T('squad'), act: () => scroll('squad') },
+    { icon: '🎯', label: T('quests'), act: () => scroll('quests') },
+    { icon: '📈', label: T('stats'), act: () => scroll('stats') },
+    { icon: '🛍️', label: T('shop'), act: () => { setPanel('shop'); setMenu(false); } },
+    { icon: '🧘', label: T('zen'), act: () => { setZen(true); setMenu(false); } },
+    { icon: '⚙️', label: T('settings'), act: () => { setPanel('settings'); setMenu(false); } },
+  ];
+
+  const roomIdle = !room.timer;
+  const timerCard = (
+    <Card title={T('focus')} icon="⏱️" id="timer" className={zen ? 'mx-auto w-full max-w-xl' : 'h-full'}
+      right={zen ? <button className="btn-ghost" onClick={() => setZen(false)}>✕ {T('zen')}</button> : undefined}>
+      <div className="mb-5 flex rounded-xl bg-white/5 p-1">
+        {(['stopwatch', 'pomodoro', 'room'] as const).map((k) => (
+          <button key={k} className={`flex-1 rounded-lg px-2 py-1.5 text-xs font-semibold transition sm:text-sm ${tab === k ? 'bg-gradient-to-br from-emerald-400 to-teal-500 text-ink' : 'text-slate-300 hover:bg-white/5'}`}
+            onClick={() => { setTab(k); if (k !== 'room' && !pt.running) resetPt(k); }}>
+            {k === 'stopwatch' ? 'Stopwatch' : k === 'pomodoro' ? 'Pomodoro' : 'Room Pomodoro'}
+          </button>
+        ))}
+      </div>
+      <div className="flex flex-col items-center gap-5">
+        {tab === 'room' ? (
+          <Ring size={260} pct={room.timer ? 1 - rLeft / room.timer.duration : 0}>
+            <span className="text-6xl font-bold tabular-nums">{fmt(room.timer ? Math.max(0, rLeft) : pomMin * 60)}</span>
+            <span className="text-xs text-slate-400">{room.timer ? (room.timer.kind === 'focus' ? 'Everyone is focusing' : 'Break time') : `${peers.length + 1} in the room`}</span>
+          </Ring>
+        ) : (
+          <Ring size={260} pct={pt.mode === 'pomodoro' ? 1 - pv / (pomMin * 60) : (pv % 3600) / 3600}>
+            <span className="text-6xl font-bold tabular-nums">{fmt(pv)}</span>
+            <span className="max-w-[10rem] truncate text-xs text-slate-400">{data.session.goal || T('goal')}</span>
+          </Ring>
+        )}
+        {tab !== 'stopwatch' && (tab === 'room' ? roomIdle : !pt.running) && (
+          <div className="flex gap-2">
+            {[15, 25, 50].map((m) => (
+              <button key={m} className={pomMin === m ? 'btn-jade' : 'btn-ghost'} onClick={() => { setPomMin(m); if (tab === 'pomodoro') resetPt('pomodoro', m); }}>{m}m</button>
+            ))}
+          </div>
+        )}
+        <div className="flex flex-wrap justify-center gap-2">
+          {tab === 'room' ? (
+            <>
+              <button className="btn-jade !px-6" onClick={() => room.startTimer(pomMin, 'focus')}>{T('go')} {pomMin}m</button>
+              <button className="btn-gold" onClick={() => room.startTimer(5, 'break')}>5m break</button>
+              {room.timer && <button className="btn-ghost" onClick={room.stopTimer}>{T('stop')}</button>}
+            </>
+          ) : (
+            <>
+              <button className="btn-jade !px-6" onClick={() => setPt(pt.running ? { ...pt, running: false, base: pv } : { ...pt, running: true, since: Date.now() })}>{pt.running ? T('pause') : T('go')}</button>
+              {pt.mode === 'stopwatch' && pv >= 60 && <button className="btn-gold" onClick={() => { finish(pv / 60); resetPt('stopwatch'); }}>{T('finish')}</button>}
+              <button className="btn-ghost" onClick={() => resetPt(pt.mode)}>{T('reset')}</button>
+            </>
+          )}
+        </div>
+      </div>
+      <div className="mt-5 grid gap-2 sm:grid-cols-3">
+        <select className="input" value={data.session.subject} onChange={(e) => setData((d) => ({ ...d, session: { ...d.session, subject: e.target.value } }))}>
+          <option value="" className="bg-ink-2">Subject</option>
+          {profile.subjects.map((x) => <option key={x} value={x} className="bg-ink-2">{x}</option>)}
+        </select>
+        <input className="input sm:col-span-2" value={data.session.goal} placeholder={`${T('goal')}: e.g. finish chapter 4 exercises`} onChange={(e) => setData((d) => ({ ...d, session: { ...d.session, goal: e.target.value } }))} />
+      </div>
+    </Card>
+  );
+
+  const everyone = [{ id: profile.code, name: `${profile.name} (you)`, avatar: profile.avatar, status: room.status, hand: room.hand, voice: room.voice }, ...peers];
+  const liveCard = (
+    <Card title="الشلة المباشرة" icon="🎙️" className="h-full" right={<span className="chip">{room.link === 'cloud' ? '🟢 Live' : '🟡 Local'}</span>}>
+      <ul className="mb-3 max-h-64 space-y-2 overflow-y-auto">
+        {everyone.map((p) => (
+          <li key={p.id} className="flex items-center gap-3 rounded-xl bg-white/[.04] p-2">
+            <Av src={p.avatar} size={34} />
+            <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{p.name}</p><p className="text-xs text-slate-400">{p.status}</p></div>
+            {p.hand && <span title="Hand raised">✋</span>}{p.voice && <span className="text-emerald-300" title="In voice">🎙️</span>}
+          </li>
+        ))}
+        {peers.length === 0 && <li className="px-1 text-xs text-slate-500">Nobody else is here yet. Share the app link with your squad.</li>}
+      </ul>
+      <div className="flex flex-wrap gap-2">
+        <button className={room.voice ? 'btn-gold' : 'btn-jade'} onClick={async () => { const ok = await room.toggleVoice(); if (!ok) notify('Microphone blocked. Allow mic access in your browser.'); }}>{room.voice ? '📞 Leave' : '🎙️ Join voice'}</button>
+        {room.voice && <button className="btn-ghost" onClick={room.toggleMute}>{room.muted ? '🔇 Unmute' : '🎤 Mute'}</button>}
+        <button className={room.hand ? 'btn-gold' : 'btn-ghost'} onClick={room.toggleHand}>✋ {T('hand')}</button>
+        <button className="btn-ghost" onClick={() => { peers.forEach((p) => room.nudge(p.id)); notify(peers.length ? 'Nudge sent' : 'Nobody to nudge yet'); }}>👋 Nudge</button>
+      </div>
+    </Card>
+  );
+
+  return (
+    <div className="min-h-screen">
+      {!zen && (
+        <>
+          {menu && <div className="fixed inset-0 z-30 bg-black/50" onClick={() => setMenu(false)} />}
+          <aside className={`glass fixed inset-y-0 start-0 z-40 flex w-72 flex-col gap-1 rounded-none p-4 transition-transform bg-ink-2/95 ${menu ? 'translate-x-0' : '-translate-x-full rtl:translate-x-full'}`}>
+            <div className="mb-4 flex items-center gap-3">
+              <Av src={profile.avatar} size={52} />
+              <div className="min-w-0">
+                <p className="truncate font-semibold">{profile.name} {profile.badge}</p>
+                <p className="text-xs text-slate-400">{profile.grade} · {profile.code}</p>
+              </div>
+            </div>
+            <div className="mb-3 rounded-2xl bg-white/5 p-3">
+              <div className="flex justify-between text-xs"><span className="text-emerald-300">{T('level')} {level}</span><span className="text-amber-300">{profile.xp} XP</span></div>
+              <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-gradient-to-r from-emerald-400 via-cyan-400 to-violet-500 transition-all" style={{ width: `${Math.round(pctXp * 100)}%` }} /></div>
+            </div>
+            {NAV.map((n) => (
+              <button key={n.label} onClick={n.act} className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-start text-sm text-slate-300 transition hover:bg-white/8 hover:text-white hover:ps-4">
+                <span className="text-lg">{n.icon}</span>{n.label}
+              </button>
+            ))}
+            <p className="mt-auto text-xs text-slate-500">{room.link === 'cloud' ? '🟢 Live' : '🟡 Local'} · {supabase ? 'Cloud sync on' : 'Local only'}</p>
+          </aside>
+        </>
+      )}
+
+      <main className="mx-auto w-full max-w-7xl space-y-4 p-3 sm:p-5">
+        {zen ? (
+          <div className="grid min-h-[80vh] place-items-center">{timerCard}</div>
+        ) : (
+          <>
+            <header className="flex items-center gap-2 rounded-2xl border border-white/[.07] bg-white/[.03] px-3 py-2">
+              <button className="btn-ghost !px-2.5" onClick={() => setMenu(true)} aria-label="Menu">☰</button>
+              <span className="grid h-8 w-8 place-items-center rounded-xl bg-gradient-to-br from-emerald-400 to-teal-500 font-black text-ink">S</span>
+              <span className="hidden font-bold tracking-tight sm:inline">Squad Study</span>
+              <div className="ms-auto flex items-center gap-1.5 sm:gap-2">
+                <span className="chip text-amber-300">🔥 {streak}<span className="hidden sm:inline">&nbsp;{T('streak')}</span></span>
+                <span className="chip text-emerald-300">⚡ {profile.xp} XP</span>
+                <button className="btn-ghost !px-2.5 !py-1.5" onClick={() => setLang(lang === 'en' ? 'ar' : 'en')}>{lang === 'en' ? 'ع' : 'EN'}</button>
+                <button onClick={() => setPanel('settings')} aria-label={T('settings')}><Av src={profile.avatar} size={34} /></button>
+              </div>
+            </header>
+            {!online && <p className="rounded-xl border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-sm text-amber-200">📴 {T('offline')}</p>}
+            <div className="flex items-center gap-3 rounded-2xl border border-emerald-400/20 bg-gradient-to-r from-emerald-400/10 via-teal-400/5 to-transparent px-4 py-3">
+              <span className="relative flex h-2.5 w-2.5"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" /><span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-400" /></span>
+              <p className="min-w-0 flex-1 truncate text-sm">{peers.length + 1} in the room · {room.timer ? (room.timer.kind === 'focus' ? 'focus session running' : 'on a break') : 'no session running'}</p>
+              <button className="btn-jade" onClick={() => setPanel('room')}>{T('room')}</button>
+            </div>
+            <div className="grid gap-4 lg:grid-cols-12">
+              <div className="order-2 lg:order-1 lg:col-span-7 lg:row-span-2">{timerCard}</div>
+              <div className="order-1 lg:order-2 lg:col-span-5">{liveCard}</div>
+              <div className="order-3 grid gap-4 sm:grid-cols-2 lg:col-span-5 lg:grid-cols-1 xl:grid-cols-2">
+                <Card title="مهام سريعة" icon="✅" className="h-full" right={<span className="chip">Quick tasks</span>}>
+              <ul className="mb-2 space-y-1.5">
+                {data.todos.map((t) => (
+                  <li key={t.id} className="flex items-center gap-2 text-sm">
+                    <input type="checkbox" checked={t.done} onChange={() => toggleTodo(t.id)} />
+                    <span className={t.done ? 'text-slate-500 line-through' : ''}>{t.text}</span>
+                    <button className="ms-auto text-slate-500 hover:text-rose-300" onClick={() => setData((d) => ({ ...d, todos: d.todos.filter((x) => x.id !== t.id) }))}>✕</button>
+                  </li>
+                ))}
+                {data.todos.length === 0 && <li className="text-sm text-slate-500">Nothing here yet. Add your first task.</li>}
+              </ul>
+              <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (todoIn.trim()) { setData((d) => ({ ...d, todos: [...d.todos, { id: uid(), text: todoIn.trim(), done: false }] })); setTodoIn(''); } }}>
+                <input className="input" value={todoIn} onChange={(e) => setTodoIn(e.target.value)} placeholder="Task…" /><button className="btn-ghost">{T('add')}</button>
+              </form>
+            </Card>
+            <Card title="الأهداف المشتركة" icon="🤝" className="h-full" right={<span className="chip">Shared goals</span>}>
+              
+              <ul className="mb-2 space-y-1">
+                {room.goals.map((g) => (
+                  <li key={g.id} className="flex items-center gap-2 text-sm">
+                    <input type="checkbox" checked={g.done} onChange={() => room.setGoals(room.goals.map((x) => (x.id === g.id ? { ...x, done: !x.done } : x)))} />
+                    <span className={g.done ? 'text-slate-500 line-through' : ''}>{g.text}</span><span className="chip ms-auto">{g.by}</span>
+                  </li>
+                ))}
+              </ul>
+              <form className="mb-3 flex gap-2" onSubmit={(e) => { e.preventDefault(); if (sgIn.trim()) { room.setGoals([...room.goals, { id: uid(), text: sgIn.trim(), by: profile.name, done: false }]); setSgIn(''); } }}>
+                <input className="input" value={sgIn} onChange={(e) => setSgIn(e.target.value)} placeholder="Squad goal…" /><button className="btn-ghost">{T('add')}</button>
+              </form>
+              </Card>
+              </div>
+            </div>
+            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+              <Card title={T('personal')} icon="🧭">
+              <ul className="mb-2 space-y-1">
+                {data.goals.map((g) => (
+                  <li key={g.id} className="flex items-center gap-2 text-sm">
+                    <input type="checkbox" checked={g.done} onChange={() => setData((d) => ({ ...d, goals: d.goals.map((x) => (x.id === g.id ? { ...x, done: !x.done } : x)) }))} />
+                    <span className={g.done ? 'text-slate-500 line-through' : ''}>{g.text}</span>
+                  </li>
+                ))}
+              </ul>
+              <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (goalIn.trim()) { setData((d) => ({ ...d, goals: [...d.goals, { id: uid(), text: goalIn.trim(), done: false }] })); setGoalIn(''); } }}>
+                <input className="input" value={goalIn} onChange={(e) => setGoalIn(e.target.value)} placeholder="My goal…" /><button className="btn-ghost">{T('add')}</button>
+              </form>
+            </Card>
+            <Card title={T('sounds')} icon="🎧">
+              <div className="space-y-3">
+                {SOUNDS.map((s) => (
+                  <label key={s.id} className="flex items-center gap-3 text-sm">
+                    <span className="w-28 shrink-0">{s.icon} {s.label}</span>
+                    <input type="range" min={0} max={1} step={0.05} value={amb.vol[s.id] ?? 0} onChange={(e) => amb.set(s.id, Number(e.target.value))} className="w-full accent-cyan-400" />
+                  </label>
+                ))}
+              </div>
+            </Card>
+            <Card title={T('squad')} icon="🤝" id="squad">
+              {!profile.squadId ? (
+                <div className="space-y-2">
+                  <div className="flex gap-2"><input className="input" value={sqName} onChange={(e) => setSqName(e.target.value)} placeholder="New squad name" /><button className="btn-jade" onClick={() => void doCreateSquad()}>{T('create')}</button></div>
+                  <div className="flex gap-2"><input className="input" value={sqCode} onChange={(e) => setSqCode(e.target.value)} placeholder="SQ-XXXX" /><button className="btn-ghost" onClick={() => void doJoin()}>{T('join')}</button></div>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between"><b>{profile.squadName}</b><button className="chip" onClick={() => { void navigator.clipboard.writeText(profile.squadId ?? ''); notify('Squad code copied'); }}>{profile.squadId} 📋</button></div>
+                  <p className="text-sm text-amber-300">🔥 Squad streak: {squadStreak} {T('streak')}</p>
+                  <ul className="space-y-1.5">
+                    {memAll.map((m) => (
+                      <li key={m.code} className="flex items-center gap-2 text-sm">
+                        <Av src={m.avatar} size={28} /><span className="truncate">{m.name}{m.code === profile.buddy ? ' 🤝' : ''}</span>
+                        <span className="ms-auto text-xs text-slate-400">Lv {lvl(m.xp)} · 🔥{effStreak(m.streak, m.lastStudy)}</span>
+                        {m.code !== profile.code && <button className="chip" onClick={() => setProfile((p) => ({ ...p, buddy: m.code }))}>{T('buddy')}</button>}
+                      </li>
+                    ))}
+                  </ul>
+                  {buddy && <p className="text-xs text-cyan-300">{T('buddy')}: {buddy.name} {room.peers[buddy.code] ? '· online now' : ''}</p>}
+                  <button className="btn-ghost !py-1 text-xs" onClick={() => setProfile((p) => ({ ...p, squadId: null, squadName: '', buddy: '' }))}>{T('leave')}</button>
+                </div>
+              )}
+            </Card>
+            <Card title={T('quests')} icon="🎯" id="quests">
+              <ul className="space-y-2.5">
+                {quests.map((q) => {
+                  const ok = q.val >= q.goal, got = daily.claimed.includes(q.id);
+                  return (
+                    <li key={q.id} className="text-sm">
+                      <div className="flex items-center justify-between gap-2"><span>{q.label}</span>
+                        <button className={ok && !got ? 'btn-gold !py-1' : 'chip'} disabled={!ok || got} onClick={() => claim(q)}>{got ? '✓' : ok ? `${T('claim')} +${q.coins}🪙` : `${Math.min(q.val, q.goal)}/${q.goal}`}</button>
+                      </div>
+                      <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-gradient-to-r from-amber-400 to-emerald-400" style={{ width: `${Math.min(100, (q.val / q.goal) * 100)}%` }} /></div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </Card>
+            <Card title={T('stats')} icon="📈" id="stats" className="md:col-span-2 xl:col-span-1">
+              <div className="mb-3 flex h-24 items-end gap-1.5">
+                {week.map((m, i) => (
+                  <div key={i} className="flex flex-1 flex-col items-center gap-1">
+                    <div className="w-full rounded-t-lg bg-gradient-to-t from-emerald-500 to-cyan-400" style={{ height: `${Math.max(4, Math.min(100, (m / Math.max(60, ...week)) * 100))}%` }} title={`${m} min`} />
+                    <span className="text-[10px] text-slate-500">{new Date(Date.now() + (i - 6) * 86400000).toLocaleDateString(lang, { weekday: 'narrow' })}</span>
+                  </div>
+                ))}
+              </div>
+              <p className="mb-2 text-xs text-slate-400">{week.reduce((a, b) => a + b, 0)} min this week · {data.log[today()] || 0} min {T('today')}</p>
+              <div className="grid grid-cols-7 gap-1">{heat.map((h) => <div key={h.d} title={`${h.d}: ${h.m} min`} className={`aspect-square rounded-md ${heatCls(h.m)}`} />)}</div>
+            </Card>
+          
+            </div>
+          </>
+        )}
+      </main>
+
+      {panel === 'room' && <Sheet title={`🎓 ${T('room')}`} onClose={() => setPanel(null)}><RoomPanel room={room} me={profile} notify={notify} /></Sheet>}
+      {panel === 'ai' && <Sheet title={`✨ ${T('ai')}`} side onClose={() => setPanel(null)}><AiPanel ctx={ctx} /></Sheet>}
+      {panel === 'quiz' && (
+        <Sheet title={`🧪 ${T('mastery')}`} onClose={() => setPanel(null)}>
+          <Quiz ctx={ctx} minutes={quizMin} onDone={(s, t) => {
+            const xp = s * 10;
+            setProfile((p) => ({ ...p, xp: p.xp + xp }));
+            if (s / t >= 0.6) setData((d) => ({ ...d, daily: { ...(d.daily.date === today() ? d.daily : daily), quiz: true } }));
+            notify(`+${xp} XP`);
+          }} />
+        </Sheet>
+      )}
+      {panel === 'shop' && (
+        <Sheet title={`🛍️ ${T('shop')} · 🪙 ${profile.coins}`} onClose={() => setPanel(null)}>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {SHOP.map((i) => {
+              const owned = profile.owned.includes(i.id);
+              return (
+                <div key={i.id} className="glass flex items-center gap-3 rounded-2xl p-3">
+                  <span className="text-3xl">{i.id}</span><div className="flex-1"><p className="text-sm font-medium">{i.name}</p><p className="text-xs text-amber-300">🪙 {i.price}</p></div>
+                  {owned ? <button className={profile.badge === i.id ? 'btn-jade' : 'btn-ghost'} onClick={() => setProfile((p) => ({ ...p, badge: p.badge === i.id ? '' : i.id }))}>{profile.badge === i.id ? 'Equipped' : 'Equip'}</button>
+                    : <button className="btn-gold" disabled={profile.coins < i.price} onClick={() => { setProfile((p) => ({ ...p, coins: p.coins - i.price, owned: [...p.owned, i.id], badge: i.id })); notify(`${i.name} unlocked!`); }}>Buy</button>}
+                </div>
+              );
+            })}
+          </div>
+        </Sheet>
+      )}
+      {panel === 'settings' && (
+        <Sheet title={`⚙️ ${T('settings')}`} onClose={() => setPanel(null)}>
+          <div className="space-y-3">
+            <p className="text-sm">Your Student Code: <button className="chip text-base text-cyan-300" onClick={() => { void navigator.clipboard.writeText(profile.code); notify('Code copied'); }}>{profile.code} 📋</button></p>
+            <p className="text-xs text-slate-400">Use this code on any device to restore your profile.</p>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <input className="input" value={profile.name} onChange={(e) => setProfile((p) => ({ ...p, name: e.target.value }))} placeholder={T('name')} />
+              <input className="input" value={profile.grade} onChange={(e) => setProfile((p) => ({ ...p, grade: e.target.value }))} placeholder={T('grade')} />
+              <input className="input" value={profile.curriculum} onChange={(e) => setProfile((p) => ({ ...p, curriculum: e.target.value }))} placeholder={T('curriculum')} />
+              <input className="input" value={profile.subjects.join(', ')} onChange={(e) => setProfile((p) => ({ ...p, subjects: e.target.value.split(',').map((s) => s.trimStart()) }))} placeholder={T('subjects')} />
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button className="btn-ghost" onClick={() => setLang(lang === 'en' ? 'ar' : 'en')}>🌐 {T('language')}: {lang === 'en' ? 'English' : 'العربية'}</button>
+              <button className="btn-ghost" onClick={onSignOut}>{T('switchAcc')}</button>
+            </div>
+          </div>
+        </Sheet>
+      )}
+      {toast && <div className="pop fixed bottom-5 start-1/2 z-[60] -translate-x-1/2 rounded-full border border-white/15 bg-ink-2/95 px-4 py-2 text-sm shadow-xl">{toast}</div>}
+    </div>
+  );
+}

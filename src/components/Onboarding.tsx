@@ -1,0 +1,89 @@
+'use client';
+import { useRef, useState } from 'react';
+import type { Profile } from '@/lib/types';
+import { tr, type Lang } from '@/lib/i18n';
+import { fetchProfile, pushProfile, rand4, uploadAvatar } from '@/lib/db';
+import { fileToDataUrl } from '@/lib/img';
+import { Av } from './ui';
+
+const PRESETS = ['🦊', '🐼', '🦉', '🐙', '🦄', '🐲', '🚀', '🌙'];
+const GRADES = ['KG', 'Grade 1', 'Grade 2', 'Grade 3', 'Grade 4', 'Grade 5', 'Grade 6', 'Grade 7', 'Grade 8', 'Grade 9', 'Grade 10', 'Grade 11', 'Grade 12', 'Year 10', 'Year 11', 'Year 12', 'University'];
+
+export default function Onboarding({ lang, setLang, onDone }: { lang: Lang; setLang: (l: Lang) => void; onDone: (p: Profile) => void }) {
+  const [name, setName] = useState('');
+  const [age, setAge] = useState('');
+  const [grade, setGrade] = useState('');
+  const [curr, setCurr] = useState('');
+  const [subs, setSubs] = useState('');
+  const [emoji, setEmoji] = useState('🦊');
+  const [photo, setPhoto] = useState('');
+  const [restore, setRestore] = useState('');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const file = useRef<HTMLInputElement>(null);
+  const T = (k: Parameters<typeof tr>[1]) => tr(lang, k);
+
+  async function create() {
+    if (!name.trim() || !grade.trim()) { setErr(lang === 'ar' ? 'أدخل الاسم والسنة الدراسية.' : 'Add your name and school year to continue.'); return; }
+    setBusy(true);
+    let code = 'SQD-' + rand4();
+    for (let i = 0; i < 5 && (await fetchProfile(code)); i++) code = 'SQD-' + rand4();
+    let avatar = 'emoji:' + emoji;
+    if (photo) { avatar = (await uploadAvatar(code, photo)) ?? photo; }
+    const p: Profile = {
+      code, name: name.trim(), age: Number(age) || 0, grade: grade.trim(), curriculum: curr.trim(),
+      subjects: subs.split(',').map((s) => s.trim()).filter(Boolean), avatar, xp: 0, coins: 0, streak: 0, lastStudy: '',
+      squadId: null, squadName: '', buddy: '', badge: '', owned: [],
+    };
+    await pushProfile(p);
+    onDone(p);
+  }
+  async function doRestore() {
+    setBusy(true);
+    const p = await fetchProfile(restore.trim().toUpperCase());
+    setBusy(false);
+    if (p) onDone(p);
+    else setErr(lang === 'ar' ? 'لم نجد هذا الرمز، أو أن Supabase غير مفعّل.' : 'No student found with that code (or Supabase is not configured).');
+  }
+
+  return (
+    <main className="mx-auto flex min-h-screen max-w-xl items-center p-4">
+      <div className="glass pop w-full rounded-[2rem] p-6 sm:p-8">
+        <div className="mb-5 flex items-start justify-between">
+          <div>
+            <h1 className="bg-gradient-to-r from-emerald-300 via-cyan-300 to-amber-300 bg-clip-text text-3xl font-extrabold text-transparent">{T('welcome')}</h1>
+            <p className="mt-1 text-sm text-slate-400">{T('tagline')}</p>
+          </div>
+          <button className="btn-ghost" onClick={() => setLang(lang === 'en' ? 'ar' : 'en')}>{lang === 'en' ? 'عربي' : 'EN'}</button>
+        </div>
+        <div className="mb-4 flex items-center gap-3">
+          <Av src={photo || 'emoji:' + emoji} size={64} />
+          <div className="flex flex-wrap gap-1.5">
+            {PRESETS.map((e) => (
+              <button key={e} onClick={() => { setEmoji(e); setPhoto(''); }} className={`h-9 w-9 rounded-full text-lg transition hover:scale-110 ${!photo && emoji === e ? 'bg-cyan-400/25 ring-2 ring-cyan-400' : 'bg-white/5'}`}>{e}</button>
+            ))}
+            <button className="btn-ghost !py-1" onClick={() => file.current?.click()}>📷</button>
+            <input ref={file} type="file" accept="image/*" hidden onChange={async (e) => { const f = e.target.files?.[0]; if (f) setPhoto(await fileToDataUrl(f, 256)); }} />
+          </div>
+        </div>
+        <div className="grid grid-cols-3 gap-3">
+          <input className="input col-span-2" placeholder={T('name')} value={name} onChange={(e) => setName(e.target.value)} />
+          <input className="input" type="number" min={4} max={99} placeholder={T('age')} value={age} onChange={(e) => setAge(e.target.value)} />
+          <input className="input col-span-3 sm:col-span-1" list="grades" placeholder={T('grade')} value={grade} onChange={(e) => setGrade(e.target.value)} />
+          <datalist id="grades">{GRADES.map((g) => <option key={g} value={g} />)}</datalist>
+          <input className="input col-span-3 sm:col-span-2" placeholder={T('curriculum')} value={curr} onChange={(e) => setCurr(e.target.value)} />
+          <input className="input col-span-3" placeholder={T('subjects')} value={subs} onChange={(e) => setSubs(e.target.value)} />
+        </div>
+        {err && <p className="mt-3 text-sm text-amber-300">{err}</p>}
+        <button className="btn-jade mt-4 w-full !py-3" disabled={busy} onClick={create}>{T('start')}</button>
+        <div className="mt-5 border-t border-white/10 pt-4">
+          <p className="mb-2 text-xs text-slate-400">{T('restore')}</p>
+          <div className="flex gap-2">
+            <input className="input" placeholder="SQD-XXXX" value={restore} onChange={(e) => setRestore(e.target.value)} />
+            <button className="btn-ghost" disabled={busy || !restore.trim()} onClick={doRestore}>{T('restoreBtn')}</button>
+          </div>
+        </div>
+      </div>
+    </main>
+  );
+}
