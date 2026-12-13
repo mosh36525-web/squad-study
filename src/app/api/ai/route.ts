@@ -12,27 +12,28 @@ type QItem = { q: string; options: string[]; answer: number; why: string };
 
 const who = (c: Ctx) =>
   `Student: ${c.name || 'student'}, age ${c.age || '?'}, grade "${c.grade || '?'}", curriculum "${c.curriculum || '?'}". ` +
-  `Match level. Reply in ${c.lang === 'ar' ? 'Arabic' : 'English'}. Be concise and fast.`;
+  `Match level. Reply in ${c.lang === 'ar' ? 'Arabic' : 'English'}. Be concise, accurate, and fast.`;
 
 async function gemini(
   system: string,
   contents: unknown[],
   json: boolean,
-  maxOutputTokens = 700,
-): Promise<{ text: string | null; reason: string }> {
+  maxOutputTokens = 650,
+): Promise<{ text: string | null; reason: string; model?: string }> {
   const key = process.env.GEMINI_API_KEY?.trim();
   if (!key) return { text: null, reason: 'missing_key' };
-  const model = (process.env.GEMINI_MODEL || 'gemini-2.5-flash').trim();
+
+  const model = (process.env.GEMINI_MODEL || 'gemini-2.5-flash-lite').trim();
   try {
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-      signal: AbortSignal.timeout(12000),
+      signal: AbortSignal.timeout(22000),
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: system }] },
         contents,
         generationConfig: {
-          temperature: 0.5,
+          temperature: 0.4,
           maxOutputTokens,
           ...(json ? { responseMimeType: 'application/json' } : {}),
         },
@@ -45,7 +46,7 @@ async function gemini(
     const j = (await r.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
     const out = j.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || null;
     if (!out) return { text: null, reason: `empty_response_${model}` };
-    return { text: out, reason: 'ok' };
+    return { text: out, reason: 'ok', model };
   } catch (e) {
     return { text: null, reason: `fetch_error:${e instanceof Error ? e.message : 'unknown'}` };
   }
@@ -87,10 +88,10 @@ export async function POST(req: Request) {
       sys,
       [{ role: 'user', parts: [{ text: `Subject: ${c.subject || 'general'}. Goal: ${c.goal || 'general review'}. Minutes: ${b.minutes ?? 25}.` }] }],
       true,
-      900,
+      850,
     );
     const q = res.text ? parseQuiz(res.text) : null;
-    return NextResponse.json(q ? { quiz: q, source: 'gemini' } : { quiz: localQuiz(c), source: 'local', reason: res.reason });
+    return NextResponse.json(q ? { quiz: q, source: 'gemini', model: res.model } : { quiz: localQuiz(c), source: 'local', reason: res.reason });
   }
 
   if (b.mode === 'plan') {
@@ -101,9 +102,9 @@ export async function POST(req: Request) {
       sys,
       [{ role: 'user', parts: [{ text: `${hours}h for ${target}. Subjects: ${c.subject || 'any'}.` }] }],
       false,
-      750,
+      700,
     );
-    if (res.text) return NextResponse.json({ text: res.text, source: 'gemini' });
+    if (res.text) return NextResponse.json({ text: res.text, source: 'gemini', model: res.model });
     const blocks = Math.max(1, Math.round((hours * 60) / 30));
     const lines = Array.from({ length: blocks }, (_, i) => `${i + 1}. 25 min focus on ${target} (part ${i + 1}) + 5 min break`);
     return NextResponse.json({ text: `${ar ? 'خطة مذاكرة' : 'Study plan'} (${hours}h):\n${lines.join('\n')}\n\nFinish with a 5-minute recall: close your notes and write what you remember.`, source: 'local', reason: res.reason });
@@ -111,18 +112,18 @@ export async function POST(req: Request) {
 
   const msgs = (b.messages ?? []).slice(-6).map((m) => ({
     ...m,
-    text: m.text.length > 900 ? m.text.slice(-900) : m.text,
+    text: m.text.length > 850 ? m.text.slice(-850) : m.text,
   }));
   const sys = `Study companion. ${who(c)} ` + (b.socratic
     ? 'SOCRATIC MODE: ask one short guiding question or tiny hint; never give the final answer directly.'
-    : 'Give a clear, brief explanation, one short example, and one quick check question.');
+    : 'Give a clear, accurate, brief explanation, one short example, and one quick check question.');
   const contents = msgs.map((m, i) => {
     const parts: unknown[] = [{ text: m.text }];
     if (b.image && i === msgs.length - 1 && m.role === 'user') parts.push({ inlineData: { mimeType: b.image.mime, data: b.image.data } });
     return { role: m.role === 'ai' ? 'model' : 'user', parts };
   });
-  const res = contents.length ? await gemini(sys, contents, false, 600) : { text: null, reason: 'no_messages' };
-  if (res.text) return NextResponse.json({ text: res.text, source: 'gemini' });
+  const res = contents.length ? await gemini(sys, contents, false, 550) : { text: null, reason: 'no_messages', model: undefined };
+  if (res.text) return NextResponse.json({ text: res.text, source: 'gemini', model: res.model });
   const last = msgs[msgs.length - 1]?.text ?? '';
   const text = b.socratic
     ? `Let us think it through together. In your own words, what is the question really asking? What do you already know that connects to "${last.slice(0, 80)}"? (${res.reason})`
