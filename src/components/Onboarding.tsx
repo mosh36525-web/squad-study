@@ -35,7 +35,12 @@ export default function Onboarding({ lang, setLang, onDone }: { lang: Lang; setL
       subjects: subs.split(',').map((s) => s.trim()).filter(Boolean), avatar, xp: 0, coins: 0, streak: 0, lastStudy: '',
       squadId: null, squadName: '', buddy: '', badge: '', owned: [],
     };
-    await pushProfile(p);
+    const res = await pushProfile(p);
+      setBusy(false);
+      if (!res.ok) {
+        setErr(res.err || 'Failed to save profile.');
+        return;
+      }
     onDone(p);
   }
   async function doRestore() {

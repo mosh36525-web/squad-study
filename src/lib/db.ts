@@ -24,12 +24,15 @@ function fromRow(r: Record<string, unknown>): Profile {
   };
 }
 
-export async function pushProfile(p: Profile): Promise<boolean> {
-  if (!supabase) return false;
+export async function pushProfile(p: Profile): Promise<{ ok: boolean; err?: string }> {
+  if (!supabase) return { ok: false, err: 'Supabase client is null (check NEXT_PUBLIC_SUPABASE_URL / ANON_KEY).' };
   try {
     const { error } = await supabase.from('students').upsert(toRow(p));
-    return !error;
-  } catch { return false; }
+    if (error) return { ok: false, err: error.message };
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, err: e instanceof Error ? e.message : String(e) };
+  }
 }
 export async function fetchProfile(code: string): Promise<Profile | null> {
   if (!supabase) return null;
