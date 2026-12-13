@@ -17,7 +17,7 @@ const who = (c: Ctx) =>
 async function gemini(system: string, contents: unknown[], json: boolean): Promise<{ text: string | null; reason: string }> {
   const key = process.env.GEMINI_API_KEY?.trim();
   if (!key) return { text: null, reason: 'missing_key' };
-  const model = (process.env.GEMINI_MODEL || 'gemini-2.0-flash').trim();
+  const model = (process.env.GEMINI_MODEL || 'gemini-4-hydrogen').trim();
   try {
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
       method: 'POST',
@@ -106,3 +106,4 @@ export async function POST(req: Request) {
     : `I am running in offline-coach mode (${res.reason}), so I cannot solve this directly. Try this: 1) write what is given and what is asked, 2) list the rules or formulas from your ${c.curriculum || 'course'} notes that connect them, 3) attempt the first step and tell me where you get stuck.`;
   return NextResponse.json({ text, source: 'local', reason: res.reason });
 }
+
