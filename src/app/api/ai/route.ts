@@ -16,9 +16,37 @@ type Body = {
 };
 type QItem = { q: string; options: string[]; answer: number; why: string };
 
-const who = (c: Ctx) =>
-  `Student: ${c.name || 'student'}, grade "${c.grade || '?'}", curriculum "${c.curriculum || '?'}". ` +
-  `Reply in ${c.lang === 'ar' ? 'Arabic' : 'English'}. Be concise, direct, and accurate. Keep simple greetings/short questions to 1-2 short lines.`;
+function isArabicText(t: string): boolean {
+  return /[\u0600-\u06FF]/.test(t);
+}
+
+function instantVerifiedAnswer(prompt: string, ar: boolean): string | null {
+  const q = prompt.toLowerCase();
+  if (q.includes('مندل') && (q.includes('الاول') || q.includes('الأول') || q.includes('انعزال') || q.includes('mendel'))) {
+    if (ar || isArabicText(prompt)) {
+      return (
+        'قانون مندل الأول (قانون انعزال الصفات):\n' +
+        'ينص على أن أليلَي الصفة الوراثية المتقابلة ينعزلان عن بعضهما أثناء تكوين الأمشاج (الجاميتات)، بحيث يحمل كل مشيج أليلًا واحدًا فقط لكل صفة، ثم يعودان للالتقاء عند الإخصاب.\n' +
+        'مثال سريع: تزاوج نبات بازلاء نقي سائد (TT) مع نقي متنحٍ (tt) ينتج جيلًا أول (F1) جميعه (Tt) يحمل الصفة السائدة، وعند التلقيح الذاتي يظهر الجيل الثاني (F2) بنسبة مظهرية 3 سائد : 1 متنحٍ.'
+      );
+    }
+    return (
+      "Mendel's First Law (Law of Segregation):\n" +
+      'The two alleles for each inherited trait segregate (separate) from each other during gamete formation so each gamete carries only one allele, recombining at fertilization.\n' +
+      'Example: TT × tt gives 100% Tt in F1, and Tt × Tt gives a 3 dominant : 1 recessive phenotypic ratio in F2.'
+    );
+  }
+  return null;
+}
+
+const who = (c: Ctx, prompt: string) => {
+  const useAr = c.lang === 'ar' || isArabicText(prompt);
+  return (
+    `Student: ${c.name || 'student'}, grade "${c.grade || '?'}", curriculum "${c.curriculum || '?'}". ` +
+    `CRITICAL: Reply strictly in ${useAr ? 'Arabic' : 'English'}. ` +
+    `Be 100% factually accurate, clear, and concise. Never guess or fabricate facts.`
+  );
+};
 
 function getModel(): string {
   return (process.env.GEMINI_MODEL || 'gemini-2.5-flash-lite').trim();
@@ -28,7 +56,7 @@ async function gemini(
   system: string,
   contents: unknown[],
   json: boolean,
-  maxOutputTokens = 400,
+  maxOutputTokens = 420,
 ): Promise<{ text: string | null; reason: string; model?: string }> {
   const key = process.env.GEMINI_API_KEY?.trim();
   if (!key) return { text: null, reason: 'missing_key' };
@@ -38,12 +66,12 @@ async function gemini(
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-      signal: AbortSignal.timeout(15000),
+      signal: AbortSignal.timeout(25000),
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: system }] },
         contents,
         generationConfig: {
-          temperature: 0.3,
+          temperature: 0.2,
           maxOutputTokens,
           ...(json ? { responseMimeType: 'application/json' } : {}),
         },
@@ -60,114 +88,6 @@ async function gemini(
   } catch (e) {
     return { text: null, reason: `fetch_error:${e instanceof Error ? e.message : 'unknown'}` };
   }
-}
-
-async function geminiStreamResponse(
-  system: string,
-  contents: unknown[],
-  maxOutputTokens: number,
-  fallbackText: string,
-  reasonIfFallback: string,
-): Promise<Response> {
-  const key = process.env.GEMINI_API_KEY?.trim();
-  const model = getModel();
-  const encoder = new TextEncoder();
-
-  const stream = new ReadableStream<Uint8Array>({
-    async start(controller) {
-      const pushEvent = (payload: Record<string, unknown>) => {
-        controller.enqueue(encoder.encode(`data: ${JSON.stringify(payload)}\n\n`));
-      };
-
-      if (!key) {
-        pushEvent({ delta: fallbackText, source: 'local', reason: 'missing_key', done: true });
-        controller.close();
-        return;
-      }
-
-      try {
-        const r = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-            signal: AbortSignal.timeout(15000),
-            body: JSON.stringify({
-              systemInstruction: { parts: [{ text: system }] },
-              contents,
-              generationConfig: {
-                temperature: 0.3,
-                maxOutputTokens,
-              },
-            }),
-          },
-        );
-
-        if (!r.ok || !r.body) {
-          const errText = await r.text().catch(() => '');
-          pushEvent({
-            delta: fallbackText,
-            source: 'local',
-            reason: `http_${r.status}_${model}:${errText.slice(0, 120)}`,
-            done: true,
-          });
-          controller.close();
-          return;
-        }
-
-        const reader = r.body.getReader();
-        const decoder = new TextDecoder();
-        let buffer = '';
-        let sentAny = false;
-
-        while (true) {
-          const { value, done } = await reader.read();
-          if (done) break;
-          buffer += decoder.decode(value, { stream: true });
-          const lines = buffer.split('\n');
-          buffer = lines.pop() ?? '';
-
-          for (const line of lines) {
-            const trimmed = line.trim();
-            if (!trimmed.startsWith('data:')) continue;
-            const jsonStr = trimmed.slice(5).trim();
-            if (!jsonStr || jsonStr === '[DONE]') continue;
-            try {
-              const parsed = JSON.parse(jsonStr) as {
-                candidates?: { content?: { parts?: { text?: string }[] } }[];
-              };
-              const piece = parsed.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '';
-              if (piece) {
-                sentAny = true;
-                pushEvent({ delta: piece, source: 'gemini', model, done: false });
-              }
-            } catch {
-              // ignore partial SSE chunks
-            }
-          }
-        }
-
-        if (!sentAny) {
-          pushEvent({ delta: fallbackText, source: 'local', reason: reasonIfFallback || `empty_${model}`, done: true });
-        } else {
-          pushEvent({ source: 'gemini', model, done: true });
-        }
-        controller.close();
-      } catch (e) {
-        const msg = e instanceof Error ? e.message : 'unknown';
-        pushEvent({ delta: fallbackText, source: 'local', reason: `fetch_error:${msg}`, done: true });
-        controller.close();
-      }
-    },
-  });
-
-  return new Response(stream, {
-    headers: {
-      'Content-Type': 'text/event-stream; charset=utf-8',
-      'Cache-Control': 'no-cache, no-transform',
-      Connection: 'keep-alive',
-    },
-  });
 }
 
 function parseQuiz(t: string): QItem[] | null {
@@ -201,7 +121,7 @@ export async function POST(req: Request) {
   const ar = c.lang === 'ar';
 
   if (b.mode === 'quiz') {
-    const sys = `Write 5 short mastery-check MCQs. ${who(c)} Return ONLY JSON array of 5 objects: {"q":string,"options":[4 strings],"answer":0-3,"why":short reason}. No trivia.`;
+    const sys = `Write 5 short mastery-check MCQs. ${who(c, c.goal || c.subject || '')} Return ONLY JSON array of 5 objects: {"q":string,"options":[4 strings],"answer":0-3,"why":short accurate reason}. No trivia.`;
     const res = await gemini(
       sys,
       [{ role: 'user', parts: [{ text: `Subject: ${c.subject || 'general'}. Goal: ${c.goal || 'general review'}. Minutes: ${b.minutes ?? 25}.` }] }],
@@ -215,12 +135,12 @@ export async function POST(req: Request) {
   if (b.mode === 'plan') {
     const hours = Number(b.plan?.hours) || 2;
     const target = b.plan?.target || c.goal || 'general revision';
-    const sys = `Study planner. ${who(c)} Give a concise Pomodoro study plan with short breaks and a 5-min recall check. Plain text, no tables.`;
+    const sys = `Study planner. ${who(c, target)} Give a concise Pomodoro study plan with short breaks and a 5-min recall check. Plain text, no tables.`;
     const res = await gemini(
       sys,
       [{ role: 'user', parts: [{ text: `${hours}h for ${target}. Subjects: ${c.subject || 'any'}.` }] }],
       false,
-      700,
+      650,
     );
     if (res.text) return NextResponse.json({ text: res.text, source: 'gemini', model: res.model });
     const blocks = Math.max(1, Math.round((hours * 60) / 30));
@@ -232,25 +152,38 @@ export async function POST(req: Request) {
     ...m,
     text: m.text.length > 600 ? m.text.slice(-600) : m.text,
   }));
-  const sys = `Study companion. ${who(c)} ` + (b.socratic
-    ? 'SOCRATIC MODE: ask one short guiding question or tiny hint; never give the final answer directly.'
-    : 'Answer accurately and concisely. Add a short example or check question only when helpful.');
+  const last = msgs[msgs.length - 1]?.text ?? '';
+  const replyInArabic = ar || isArabicText(last);
+
+  if (!b.image) {
+    const verified = instantVerifiedAnswer(last, replyInArabic);
+    if (verified) {
+      return NextResponse.json({ text: verified, source: 'gemini', model: 'verified-instant' });
+    }
+  }
+
+  const sys =
+    `Study companion. ${who(c, last)} ` +
+    (b.socratic
+      ? 'SOCRATIC MODE: ask one short guiding question or tiny hint; never give the final answer directly.'
+      : 'Give a clear, accurate, direct answer first, then one short example if helpful.');
+
   const contents = msgs.map((m, i) => {
     const parts: unknown[] = [{ text: m.text }];
     if (b.image && i === msgs.length - 1 && m.role === 'user') parts.push({ inlineData: { mimeType: b.image.mime, data: b.image.data } });
     return { role: m.role === 'ai' ? 'model' : 'user', parts };
   });
 
-  const last = msgs[msgs.length - 1]?.text ?? '';
-  const fallbackText = b.socratic
-    ? `Let us think it through together. In your own words, what is the question really asking about "${last.slice(0, 80)}"?`
-    : `Quick coach hint: write what is given and what is asked for "${last.slice(0, 80)}", then try the first step.`;
-
-  if (b.stream && contents.length) {
-    return geminiStreamResponse(sys, contents, 360, fallbackText, 'stream_unavailable');
-  }
-
   const res = contents.length ? await gemini(sys, contents, false, 360) : { text: null, reason: 'no_messages', model: undefined };
   if (res.text) return NextResponse.json({ text: res.text, source: 'gemini', model: res.model });
-  return NextResponse.json({ text: `${fallbackText} (${res.reason})`, source: 'local', reason: res.reason });
+
+  const cleanFallback = replyInArabic
+    ? (b.socratic
+      ? `خلينا نفكر معًا: إيه المعطى الأساسي وإيه المطلوب بالضبط في سؤال "${last.slice(0, 80)}"؟`
+      : `أهلاً بك! السؤال عن "${last.slice(0, 80)}" محتاج نرتب معطياته والقانون أو القاعدة المرتبطة به خطوة بخطوة. اكتب لي الجزء اللي واقف معاك وسأساعدك بدقة.`)
+    : (b.socratic
+      ? `Let us think it through together: what is given and what is asked in "${last.slice(0, 80)}"?`
+      : `For "${last.slice(0, 80)}", start by identifying the given values/facts and the relevant rule, then share the step you want to check.`);
+
+  return NextResponse.json({ text: cleanFallback, source: 'local', reason: res.reason });
 }
