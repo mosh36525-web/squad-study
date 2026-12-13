@@ -1,11 +1,11 @@
-/* eslint-disable @next/next/no-img-element */
+﻿/* eslint-disable @next/next/no-img-element */
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import type { AiCtx, QItem } from '@/lib/types';
 import { callAi } from '@/lib/aiClient';
 import { fileToDataUrl } from '@/lib/img';
 
-type M = { role: 'user' | 'ai'; text: string; img?: string };
+type M = { role: 'user' | 'ai'; text: string; img?: string; sec?: number };
 
 export function AiPanel({ ctx }: { ctx: AiCtx }) {
   const [tab, setTab] = useState<'chat' | 'plan'>('chat');
@@ -14,52 +14,117 @@ export function AiPanel({ ctx }: { ctx: AiCtx }) {
   const [img, setImg] = useState('');
   const [soc, setSoc] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [liveSec, setLiveSec] = useState(0);
+  const [lastSec, setLastSec] = useState<number | null>(null);
   const [hours, setHours] = useState('2');
   const [target, setTarget] = useState('');
   const [plan, setPlan] = useState('');
+  const [planSec, setPlanSec] = useState<number | null>(null);
   const [src, setSrc] = useState('');
   const file = useRef<HTMLInputElement>(null);
   const end = useRef<HTMLDivElement>(null);
-  useEffect(() => { end.current?.scrollIntoView({ behavior: 'smooth' }); }, [msgs]);
+
+  useEffect(() => {
+    end.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [msgs, busy]);
+
+  useEffect(() => {
+    if (!busy) {
+      setLiveSec(0);
+      return;
+    }
+    const start = performance.now();
+    setLiveSec(0);
+    const id = window.setInterval(() => {
+      setLiveSec(Number(((performance.now() - start) / 1000).toFixed(1)));
+    }, 100);
+    return () => window.clearInterval(id);
+  }, [busy]);
 
   async function send() {
     if ((!input.trim() && !img) || busy) return;
     const next: M[] = [...msgs, { role: 'user', text: input.trim() || 'Help me with this image.', img }];
-    setMsgs(next); setInput(''); setBusy(true);
+    setMsgs(next);
+    setInput('');
+    setBusy(true);
     const r = await callAi({
-      mode: 'chat', ctx, socratic: soc,
-      messages: next.slice(-12).map((m) => ({ role: m.role, text: m.text })),
+      mode: 'chat',
+      ctx,
+      socratic: soc,
+      messages: next.slice(-6).map((m) => ({ role: m.role, text: m.text })),
       image: img ? { mime: 'image/jpeg', data: img.split(',')[1] } : null,
     });
-    setImg(''); setBusy(false); setSrc(r.source ?? '');
-    setMsgs((m) => [...m, { role: 'ai', text: r.text ?? '…' }]);
+    setImg('');
+    setBusy(false);
+    setSrc(r.source ?? '');
+    if (typeof r.elapsedSec === 'number') setLastSec(r.elapsedSec);
+    setMsgs((m) => [...m, { role: 'ai', text: r.text ?? '…', sec: r.elapsedSec }]);
   }
+
   async function makePlan() {
+    if (busy) return;
     setBusy(true);
     const r = await callAi({ mode: 'plan', ctx, plan: { hours, target } });
-    setBusy(false); setSrc(r.source ?? ''); setPlan(r.text ?? '');
+    setBusy(false);
+    setSrc(r.source ?? '');
+    setPlan(r.text ?? '');
+    if (typeof r.elapsedSec === 'number') setPlanSec(r.elapsedSec);
   }
 
   return (
     <div className="flex h-full min-h-[60vh] flex-col">
-      <div className="mb-3 flex items-center gap-2">
+      <div className="mb-3 flex flex-wrap items-center gap-2">
         <button className={tab === 'chat' ? 'btn-violet' : 'btn-ghost'} onClick={() => setTab('chat')}>💬 Chat</button>
         <button className={tab === 'plan' ? 'btn-violet' : 'btn-ghost'} onClick={() => setTab('plan')}>🗓️ Planner</button>
-        {src && <span className="chip ms-auto">{src === 'gemini' ? '✨ Gemini' : '🧭 Offline coach'}</span>}
+        <div className="ms-auto flex items-center gap-1.5">
+          {busy && (
+            <span className="inline-flex items-center gap-1 rounded-full border border-cyan-400/30 bg-cyan-500/15 px-2.5 py-0.5 font-mono text-xs tabular-nums text-cyan-200">
+              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-cyan-300" />
+              ⏱️ {liveSec.toFixed(1)}s
+            </span>
+          )}
+          {!busy && lastSec !== null && tab === 'chat' && (
+            <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/25 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-xs tabular-nums text-emerald-200">
+              ⚡ {lastSec.toFixed(2)}s
+            </span>
+          )}
+          {src && <span className="chip">{src === 'gemini' ? '✨ Gemini' : '🧭 Offline coach'}</span>}
+        </div>
       </div>
+
       {tab === 'chat' ? (
         <>
           <div className="glass flex-1 space-y-2 overflow-y-auto rounded-2xl p-3 text-sm">
             {msgs.map((m, i) => (
               <div key={i} className={`max-w-[88%] whitespace-pre-wrap rounded-2xl px-3 py-2 ${m.role === 'user' ? 'ms-auto bg-cyan-500/20' : 'bg-white/5'}`}>
                 {m.img && <img src={m.img} alt="" className="mb-2 max-h-40 rounded-lg" />}
-                {m.text}
+                <div>{m.text}</div>
+                {m.role === 'ai' && typeof m.sec === 'number' && (
+                  <div className="mt-1.5 flex justify-end">
+                    <span className="inline-flex items-center gap-1 rounded-md bg-white/5 px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-slate-300">
+                      ⏱️ {m.sec.toFixed(2)}s
+                    </span>
+                  </div>
+                )}
               </div>
             ))}
-            {busy && <p className="text-slate-400">Thinking…</p>}
+            {busy && (
+              <div className="inline-flex items-center gap-2 rounded-2xl bg-white/5 px-3 py-2 text-xs text-slate-300">
+                <span className="h-2 w-2 animate-ping rounded-full bg-violet-400" />
+                <span>Thinking…</span>
+                <span className="rounded bg-violet-500/20 px-1.5 py-0.5 font-mono tabular-nums text-violet-200">
+                  {liveSec.toFixed(1)}s
+                </span>
+              </div>
+            )}
             <div ref={end} />
           </div>
-          <label className="mt-2 flex items-center gap-2 text-xs text-slate-300"><input type="checkbox" checked={soc} onChange={(e) => setSoc(e.target.checked)} /> Socratic mode: guide me with questions instead of giving answers</label>
+
+          <label className="mt-2 flex items-center gap-2 text-xs text-slate-300">
+            <input type="checkbox" checked={soc} onChange={(e) => setSoc(e.target.checked)} />
+            Socratic mode: guide me with questions instead of giving answers
+          </label>
+
           <div className="mt-2 flex gap-2">
             <button className="btn-ghost" onClick={() => file.current?.click()}>{img ? '🖼️✓' : '🖼️'}</button>
             <input ref={file} hidden type="file" accept="image/*" onChange={async (e) => { const f = e.target.files?.[0]; if (f) setImg(await fileToDataUrl(f, 1024)); }} />
@@ -73,7 +138,16 @@ export function AiPanel({ ctx }: { ctx: AiCtx }) {
             <input className="input" type="number" min={0.5} step={0.5} value={hours} onChange={(e) => setHours(e.target.value)} placeholder="Hours" />
             <input className="input col-span-2" value={target} onChange={(e) => setTarget(e.target.value)} placeholder="What do you need to cover? (e.g. Physics exam Friday)" />
           </div>
-          <button className="btn-jade" disabled={busy} onClick={() => void makePlan()}>{busy ? 'Planning…' : 'Build my plan'}</button>
+          <div className="flex items-center gap-2">
+            <button className="btn-jade" disabled={busy} onClick={() => void makePlan()}>
+              {busy ? `Planning… (${liveSec.toFixed(1)}s)` : 'Build my plan'}
+            </button>
+            {!busy && planSec !== null && (
+              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/25 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-xs tabular-nums text-emerald-200">
+                ⚡ {planSec.toFixed(2)}s
+              </span>
+            )}
+          </div>
           {plan && <div className="glass whitespace-pre-wrap rounded-2xl p-3 text-sm">{plan}</div>}
         </div>
       )}
@@ -115,7 +189,7 @@ export function Quiz({ ctx, minutes, onDone }: { ctx: AiCtx; minutes: number; on
       {!done ? (
         <button className="btn-jade" disabled={ans.filter((a) => a !== undefined).length < qs.length} onClick={() => { setDone(true); onDone(score, qs.length); }}>Check my answers</button>
       ) : (
-        <p className="text-lg font-semibold text-emerald-300">Score: {score}/{qs.length} {score === qs.length ? '🏆' : score >= qs.length / 2 ? '👏' : '💪 Review the explanations and try again tomorrow.'}</p>
+        <p className="text-lg font-semibold text-emerald-300">Score: {score}/{qs.length} {score === qs.length ? '🏆' : score >= qs.length / 2 ? '👍' : '💪 Review the explanations and try again tomorrow.'}</p>
       )}
     </div>
   );
