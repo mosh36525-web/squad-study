@@ -2,7 +2,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import type { AiCtx, QItem } from '@/lib/types';
-import { callAi } from '@/lib/aiClient';
+import { callAi, streamAi } from '@/lib/aiClient';
 import { fileToDataUrl } from '@/lib/img';
 
 type M = { role: 'user' | 'ai'; text: string; img?: string; sec?: number };
@@ -43,22 +43,43 @@ export function AiPanel({ ctx }: { ctx: AiCtx }) {
 
   async function send() {
     if ((!input.trim() && !img) || busy) return;
-    const next: M[] = [...msgs, { role: 'user', text: input.trim() || 'Help me with this image.', img }];
-    setMsgs(next);
+    const userMsg: M = { role: 'user', text: input.trim() || 'Help me with this image.', img };
+    const next: M[] = [...msgs, userMsg];
+    const aiIndex = next.length;
+    setMsgs([...next, { role: 'ai', text: '', sec: undefined }]);
     setInput('');
+    setImg('');
     setBusy(true);
-    const r = await callAi({
+
+    const payload = {
       mode: 'chat',
       ctx,
       socratic: soc,
-      messages: next.slice(-6).map((m) => ({ role: m.role, text: m.text })),
-      image: img ? { mime: 'image/jpeg', data: img.split(',')[1] } : null,
+      messages: next.slice(-5).map((m) => ({ role: m.role, text: m.text })),
+      image: userMsg.img ? { mime: 'image/jpeg', data: userMsg.img.split(',')[1] } : null,
+    };
+
+    const r = await streamAi(payload, (partialText, partialSrc, secNow) => {
+      setSrc(partialSrc);
+      setMsgs((prev) => {
+        const copy = [...prev];
+        if (copy[aiIndex]) {
+          copy[aiIndex] = { ...copy[aiIndex], text: partialText, sec: secNow };
+        }
+        return copy;
+      });
     });
-    setImg('');
+
     setBusy(false);
     setSrc(r.source ?? '');
     if (typeof r.elapsedSec === 'number') setLastSec(r.elapsedSec);
-    setMsgs((m) => [...m, { role: 'ai', text: r.text ?? '…', sec: r.elapsedSec }]);
+    setMsgs((prev) => {
+      const copy = [...prev];
+      if (copy[aiIndex]) {
+        copy[aiIndex] = { ...copy[aiIndex], text: r.text ?? '…', sec: r.elapsedSec };
+      }
+      return copy;
+    });
   }
 
   async function makePlan() {
@@ -98,7 +119,7 @@ export function AiPanel({ ctx }: { ctx: AiCtx }) {
             {msgs.map((m, i) => (
               <div key={i} className={`max-w-[88%] whitespace-pre-wrap rounded-2xl px-3 py-2 ${m.role === 'user' ? 'ms-auto bg-cyan-500/20' : 'bg-white/5'}`}>
                 {m.img && <img src={m.img} alt="" className="mb-2 max-h-40 rounded-lg" />}
-                <div>{m.text}</div>
+                <div>{m.text || (m.role === 'ai' ? '…' : '')}</div>
                 {m.role === 'ai' && typeof m.sec === 'number' && (
                   <div className="mt-1.5 flex justify-end">
                     <span className="inline-flex items-center gap-1 rounded-md bg-white/5 px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-slate-300">
@@ -111,7 +132,7 @@ export function AiPanel({ ctx }: { ctx: AiCtx }) {
             {busy && (
               <div className="inline-flex items-center gap-2 rounded-2xl bg-white/5 px-3 py-2 text-xs text-slate-300">
                 <span className="h-2 w-2 animate-ping rounded-full bg-violet-400" />
-                <span>Thinking…</span>
+                <span>Writing…</span>
                 <span className="rounded bg-violet-500/20 px-1.5 py-0.5 font-mono tabular-nums text-violet-200">
                   {liveSec.toFixed(1)}s
                 </span>
