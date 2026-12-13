@@ -11,21 +11,31 @@ type Body = {
 type QItem = { q: string; options: string[]; answer: number; why: string };
 
 const who = (c: Ctx) =>
-  `The student is ${c.name || 'a student'}, age ${c.age || 'unknown'}, in "${c.grade || 'unknown grade'}", following the "${c.curriculum || 'unspecified'}" curriculum. ` +
-  `Match vocabulary and depth to that age and curriculum. Reply in ${c.lang === 'ar' ? 'Arabic' : 'English'}.`;
+  `Student: ${c.name || 'student'}, age ${c.age || '?'}, grade "${c.grade || '?'}", curriculum "${c.curriculum || '?'}". ` +
+  `Match level. Reply in ${c.lang === 'ar' ? 'Arabic' : 'English'}. Be concise and fast.`;
 
-async function gemini(system: string, contents: unknown[], json: boolean): Promise<{ text: string | null; reason: string }> {
+async function gemini(
+  system: string,
+  contents: unknown[],
+  json: boolean,
+  maxOutputTokens = 700,
+): Promise<{ text: string | null; reason: string }> {
   const key = process.env.GEMINI_API_KEY?.trim();
   if (!key) return { text: null, reason: 'missing_key' };
-  const model = (process.env.GEMINI_MODEL || 'gemini-4-hydrogen').trim();
+  const model = (process.env.GEMINI_MODEL || 'gemini-2.5-flash').trim();
   try {
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+      signal: AbortSignal.timeout(12000),
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: system }] },
         contents,
-        generationConfig: { temperature: 0.7, ...(json ? { responseMimeType: 'application/json' } : {}) },
+        generationConfig: {
+          temperature: 0.5,
+          maxOutputTokens,
+          ...(json ? { responseMimeType: 'application/json' } : {}),
+        },
       }),
     });
     if (!r.ok) {
@@ -72,8 +82,13 @@ export async function POST(req: Request) {
   const ar = c.lang === 'ar';
 
   if (b.mode === 'quiz') {
-    const sys = `You write short mastery-check quizzes. ${who(c)} Return ONLY JSON: an array of exactly 5 objects {"q":string,"options":[4 strings],"answer":index 0-3,"why":short explanation}. Questions must test understanding of the student's session goal at their grade level and curriculum, not trivia.`;
-    const res = await gemini(sys, [{ role: 'user', parts: [{ text: `Subject: ${c.subject || 'general'}. Session goal: ${c.goal || 'general review'}. Studied for ${b.minutes ?? 25} minutes.` }] }], true);
+    const sys = `Write 5 short mastery-check MCQs. ${who(c)} Return ONLY JSON array of 5 objects: {"q":string,"options":[4 strings],"answer":0-3,"why":short reason}. No trivia.`;
+    const res = await gemini(
+      sys,
+      [{ role: 'user', parts: [{ text: `Subject: ${c.subject || 'general'}. Goal: ${c.goal || 'general review'}. Minutes: ${b.minutes ?? 25}.` }] }],
+      true,
+      900,
+    );
     const q = res.text ? parseQuiz(res.text) : null;
     return NextResponse.json(q ? { quiz: q, source: 'gemini' } : { quiz: localQuiz(c), source: 'local', reason: res.reason });
   }
@@ -81,24 +96,32 @@ export async function POST(req: Request) {
   if (b.mode === 'plan') {
     const hours = Number(b.plan?.hours) || 2;
     const target = b.plan?.target || c.goal || 'general revision';
-    const sys = `You are a study planner. ${who(c)} Produce a clear, time-boxed plan using Pomodoro blocks with short breaks, ordered by priority, ending with a 5-minute recall check. Plain text, no markdown tables.`;
-    const res = await gemini(sys, [{ role: 'user', parts: [{ text: `I have ${hours} hours. Cover: ${target}. Subjects: ${c.subject || 'any'}.` }] }], false);
+    const sys = `Study planner. ${who(c)} Give a concise Pomodoro study plan with short breaks and a 5-min recall check. Plain text, no tables.`;
+    const res = await gemini(
+      sys,
+      [{ role: 'user', parts: [{ text: `${hours}h for ${target}. Subjects: ${c.subject || 'any'}.` }] }],
+      false,
+      750,
+    );
     if (res.text) return NextResponse.json({ text: res.text, source: 'gemini' });
     const blocks = Math.max(1, Math.round((hours * 60) / 30));
     const lines = Array.from({ length: blocks }, (_, i) => `${i + 1}. 25 min focus on ${target} (part ${i + 1}) + 5 min break`);
     return NextResponse.json({ text: `${ar ? 'خطة مذاكرة' : 'Study plan'} (${hours}h):\n${lines.join('\n')}\n\nFinish with a 5-minute recall: close your notes and write what you remember.`, source: 'local', reason: res.reason });
   }
 
-  const msgs = (b.messages ?? []).slice(-12);
-  const sys = `You are a patient personal study companion. ${who(c)} ` + (b.socratic
-    ? 'SOCRATIC MODE: never give the final answer directly. Ask one guiding question at a time, give small hints, and confirm when the student reaches the answer.'
-    : 'Explain clearly with short steps and one example. Offer a quick check question at the end.');
+  const msgs = (b.messages ?? []).slice(-6).map((m) => ({
+    ...m,
+    text: m.text.length > 900 ? m.text.slice(-900) : m.text,
+  }));
+  const sys = `Study companion. ${who(c)} ` + (b.socratic
+    ? 'SOCRATIC MODE: ask one short guiding question or tiny hint; never give the final answer directly.'
+    : 'Give a clear, brief explanation, one short example, and one quick check question.');
   const contents = msgs.map((m, i) => {
     const parts: unknown[] = [{ text: m.text }];
     if (b.image && i === msgs.length - 1 && m.role === 'user') parts.push({ inlineData: { mimeType: b.image.mime, data: b.image.data } });
     return { role: m.role === 'ai' ? 'model' : 'user', parts };
   });
-  const res = contents.length ? await gemini(sys, contents, false) : { text: null, reason: 'no_messages' };
+  const res = contents.length ? await gemini(sys, contents, false, 600) : { text: null, reason: 'no_messages' };
   if (res.text) return NextResponse.json({ text: res.text, source: 'gemini' });
   const last = msgs[msgs.length - 1]?.text ?? '';
   const text = b.socratic
@@ -106,4 +129,3 @@ export async function POST(req: Request) {
     : `I am running in offline-coach mode (${res.reason}), so I cannot solve this directly. Try this: 1) write what is given and what is asked, 2) list the rules or formulas from your ${c.curriculum || 'course'} notes that connect them, 3) attempt the first step and tell me where you get stuck.`;
   return NextResponse.json({ text, source: 'local', reason: res.reason });
 }
-
