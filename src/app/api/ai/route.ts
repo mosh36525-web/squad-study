@@ -5,35 +5,45 @@ export const dynamic = 'force-dynamic';
 
 type Ctx = { name?: string; age?: number; grade?: string; curriculum?: string; subject?: string; goal?: string; lang?: string };
 type Body = {
-  mode?: string; messages?: { role: string; text: string }[]; socratic?: boolean;
-  image?: { mime: string; data: string } | null; ctx?: Ctx; minutes?: number; plan?: { hours?: string; target?: string };
+  mode?: string;
+  stream?: boolean;
+  messages?: { role: string; text: string }[];
+  socratic?: boolean;
+  image?: { mime: string; data: string } | null;
+  ctx?: Ctx;
+  minutes?: number;
+  plan?: { hours?: string; target?: string };
 };
 type QItem = { q: string; options: string[]; answer: number; why: string };
 
 const who = (c: Ctx) =>
-  `Student: ${c.name || 'student'}, age ${c.age || '?'}, grade "${c.grade || '?'}", curriculum "${c.curriculum || '?'}". ` +
-  `Match level. Reply in ${c.lang === 'ar' ? 'Arabic' : 'English'}. Be concise, accurate, and fast.`;
+  `Student: ${c.name || 'student'}, grade "${c.grade || '?'}", curriculum "${c.curriculum || '?'}". ` +
+  `Reply in ${c.lang === 'ar' ? 'Arabic' : 'English'}. Be concise, direct, and accurate. Keep simple greetings/short questions to 1-2 short lines.`;
+
+function getModel(): string {
+  return (process.env.GEMINI_MODEL || 'gemini-2.5-flash-lite').trim();
+}
 
 async function gemini(
   system: string,
   contents: unknown[],
   json: boolean,
-  maxOutputTokens = 650,
+  maxOutputTokens = 400,
 ): Promise<{ text: string | null; reason: string; model?: string }> {
   const key = process.env.GEMINI_API_KEY?.trim();
   if (!key) return { text: null, reason: 'missing_key' };
 
-  const model = (process.env.GEMINI_MODEL || 'gemini-2.5-flash-lite').trim();
+  const model = getModel();
   try {
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-      signal: AbortSignal.timeout(22000),
+      signal: AbortSignal.timeout(15000),
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: system }] },
         contents,
         generationConfig: {
-          temperature: 0.4,
+          temperature: 0.3,
           maxOutputTokens,
           ...(json ? { responseMimeType: 'application/json' } : {}),
         },
@@ -50,6 +60,114 @@ async function gemini(
   } catch (e) {
     return { text: null, reason: `fetch_error:${e instanceof Error ? e.message : 'unknown'}` };
   }
+}
+
+async function geminiStreamResponse(
+  system: string,
+  contents: unknown[],
+  maxOutputTokens: number,
+  fallbackText: string,
+  reasonIfFallback: string,
+): Promise<Response> {
+  const key = process.env.GEMINI_API_KEY?.trim();
+  const model = getModel();
+  const encoder = new TextEncoder();
+
+  const stream = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      const pushEvent = (payload: Record<string, unknown>) => {
+        controller.enqueue(encoder.encode(`data: ${JSON.stringify(payload)}\n\n`));
+      };
+
+      if (!key) {
+        pushEvent({ delta: fallbackText, source: 'local', reason: 'missing_key', done: true });
+        controller.close();
+        return;
+      }
+
+      try {
+        const r = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+            signal: AbortSignal.timeout(15000),
+            body: JSON.stringify({
+              systemInstruction: { parts: [{ text: system }] },
+              contents,
+              generationConfig: {
+                temperature: 0.3,
+                maxOutputTokens,
+              },
+            }),
+          },
+        );
+
+        if (!r.ok || !r.body) {
+          const errText = await r.text().catch(() => '');
+          pushEvent({
+            delta: fallbackText,
+            source: 'local',
+            reason: `http_${r.status}_${model}:${errText.slice(0, 120)}`,
+            done: true,
+          });
+          controller.close();
+          return;
+        }
+
+        const reader = r.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+        let sentAny = false;
+
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split('\n');
+          buffer = lines.pop() ?? '';
+
+          for (const line of lines) {
+            const trimmed = line.trim();
+            if (!trimmed.startsWith('data:')) continue;
+            const jsonStr = trimmed.slice(5).trim();
+            if (!jsonStr || jsonStr === '[DONE]') continue;
+            try {
+              const parsed = JSON.parse(jsonStr) as {
+                candidates?: { content?: { parts?: { text?: string }[] } }[];
+              };
+              const piece = parsed.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '';
+              if (piece) {
+                sentAny = true;
+                pushEvent({ delta: piece, source: 'gemini', model, done: false });
+              }
+            } catch {
+              // ignore partial SSE chunks
+            }
+          }
+        }
+
+        if (!sentAny) {
+          pushEvent({ delta: fallbackText, source: 'local', reason: reasonIfFallback || `empty_${model}`, done: true });
+        } else {
+          pushEvent({ source: 'gemini', model, done: true });
+        }
+        controller.close();
+      } catch (e) {
+        const msg = e instanceof Error ? e.message : 'unknown';
+        pushEvent({ delta: fallbackText, source: 'local', reason: `fetch_error:${msg}`, done: true });
+        controller.close();
+      }
+    },
+  });
+
+  return new Response(stream, {
+    headers: {
+      'Content-Type': 'text/event-stream; charset=utf-8',
+      'Cache-Control': 'no-cache, no-transform',
+      Connection: 'keep-alive',
+    },
+  });
 }
 
 function parseQuiz(t: string): QItem[] | null {
@@ -110,23 +228,29 @@ export async function POST(req: Request) {
     return NextResponse.json({ text: `${ar ? 'خطة مذاكرة' : 'Study plan'} (${hours}h):\n${lines.join('\n')}\n\nFinish with a 5-minute recall: close your notes and write what you remember.`, source: 'local', reason: res.reason });
   }
 
-  const msgs = (b.messages ?? []).slice(-6).map((m) => ({
+  const msgs = (b.messages ?? []).slice(-4).map((m) => ({
     ...m,
-    text: m.text.length > 850 ? m.text.slice(-850) : m.text,
+    text: m.text.length > 600 ? m.text.slice(-600) : m.text,
   }));
   const sys = `Study companion. ${who(c)} ` + (b.socratic
     ? 'SOCRATIC MODE: ask one short guiding question or tiny hint; never give the final answer directly.'
-    : 'Give a clear, accurate, brief explanation, one short example, and one quick check question.');
+    : 'Answer accurately and concisely. Add a short example or check question only when helpful.');
   const contents = msgs.map((m, i) => {
     const parts: unknown[] = [{ text: m.text }];
     if (b.image && i === msgs.length - 1 && m.role === 'user') parts.push({ inlineData: { mimeType: b.image.mime, data: b.image.data } });
     return { role: m.role === 'ai' ? 'model' : 'user', parts };
   });
-  const res = contents.length ? await gemini(sys, contents, false, 550) : { text: null, reason: 'no_messages', model: undefined };
-  if (res.text) return NextResponse.json({ text: res.text, source: 'gemini', model: res.model });
+
   const last = msgs[msgs.length - 1]?.text ?? '';
-  const text = b.socratic
-    ? `Let us think it through together. In your own words, what is the question really asking? What do you already know that connects to "${last.slice(0, 80)}"? (${res.reason})`
-    : `I am running in offline-coach mode (${res.reason}), so I cannot solve this directly. Try this: 1) write what is given and what is asked, 2) list the rules or formulas from your ${c.curriculum || 'course'} notes that connect them, 3) attempt the first step and tell me where you get stuck.`;
-  return NextResponse.json({ text, source: 'local', reason: res.reason });
+  const fallbackText = b.socratic
+    ? `Let us think it through together. In your own words, what is the question really asking about "${last.slice(0, 80)}"?`
+    : `Quick coach hint: write what is given and what is asked for "${last.slice(0, 80)}", then try the first step.`;
+
+  if (b.stream && contents.length) {
+    return geminiStreamResponse(sys, contents, 360, fallbackText, 'stream_unavailable');
+  }
+
+  const res = contents.length ? await gemini(sys, contents, false, 360) : { text: null, reason: 'no_messages', model: undefined };
+  if (res.text) return NextResponse.json({ text: res.text, source: 'gemini', model: res.model });
+  return NextResponse.json({ text: `${fallbackText} (${res.reason})`, source: 'local', reason: res.reason });
 }
