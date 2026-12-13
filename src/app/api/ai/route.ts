@@ -6,7 +6,6 @@ export const dynamic = 'force-dynamic';
 type Ctx = { name?: string; age?: number; grade?: string; curriculum?: string; subject?: string; goal?: string; lang?: string };
 type Body = {
   mode?: string;
-  stream?: boolean;
   messages?: { role: string; text: string }[];
   socratic?: boolean;
   image?: { mime: string; data: string } | null;
@@ -20,83 +19,40 @@ function isArabicText(t: string): boolean {
   return /[\u0600-\u06FF]/.test(t);
 }
 
-function normalizeGreeting(text: string): string {
-  return text
-    .toLowerCase()
-    .replace(/[أإآ]/g, 'ا')
-    .replace(/ة/g, 'ه')
-    .replace(/ى/g, 'ي')
-    .replace(/[^\p{L}\p{N}\s]/gu, '')
-    .trim();
-}
-
-function instantReply(prompt: string, c: Ctx): string | null {
-  const clean = normalizeGreeting(prompt);
-  const name = c.name?.trim() || 'يا بطل';
-  const ar = c.lang === 'ar' || isArabicText(prompt);
-
-  const greetings = new Set([
-    'اهلا', 'اهلا بك', 'اهلا وسهلا', 'مرحبا', 'مرحبا بك', 'سلام', 'السلام عليكم',
-    'ازيك', 'عامل ايه', 'كيف حالك', 'hi', 'hello', 'hey', 'yo', 'sup', 'good morning', 'good evening',
-  ]);
-
-  if (greetings.has(clean)) {
-    return ar
-      ? `أهلاً بك ${name}! كيف أقدر أساعدك في مذاكرتك اليوم؟`
-      : `Hey ${name}! What are we studying today?`;
-  }
-
-  const q = prompt.toLowerCase();
-  if (q.includes('مندل') && (q.includes('الاول') || q.includes('الأول') || q.includes('انعزال') || q.includes('mendel'))) {
-    if (ar) {
-      return (
-        'قانون مندل الأول (قانون انعزال الصفات):\n' +
-        'ينص على أن أليلَي الصفة الوراثية المتقابلة ينعزلان عن بعضهما أثناء تكوين الأمشاج (الجاميتات)، بحيث يحمل كل مشيج أليلًا واحدًا فقط لكل صفة، ثم يعودان للالتقاء عند الإخصاب.\n' +
-        'مثال: تزاوج نبات بازلاء نقي سائد (TT) مع نقي متنحٍ (tt) ينتج جيلًا أول (F1) جميعه (Tt) يحمل الصفة السائدة، وفي الجيل الثاني (F2) تكون النسبة المظهرية 3 سائد : 1 متنحٍ.'
-      );
-    }
-    return (
-      "Mendel's First Law (Law of Segregation):\n" +
-      'The two alleles for each inherited trait segregate during gamete formation so each gamete receives only one allele, recombining at fertilization.\n' +
-      'Example: TT × tt yields 100% Tt in F1, and Tt × Tt yields a 3 dominant : 1 recessive phenotypic ratio in F2.'
-    );
-  }
-
-  return null;
+function getModel(): string {
+  return (process.env.GEMINI_MODEL || 'gemini-2.5-flash-lite').trim();
 }
 
 const who = (c: Ctx, prompt: string) => {
   const useAr = c.lang === 'ar' || isArabicText(prompt);
   return (
     `Student: ${c.name || 'student'}, grade "${c.grade || '?'}", curriculum "${c.curriculum || '?'}". ` +
-    `Reply strictly in ${useAr ? 'Arabic' : 'English'}. Be 100% accurate, direct, and concise.`
+    `CRITICAL: Reply strictly in ${useAr ? 'Arabic' : 'English'}. ` +
+    `Be 100% factually accurate and thorough when explaining laws, formulas, theorems, or concepts (include statement/formula, variables/conditions, and a clear example when applicable).`
   );
 };
-
-function getModel(): string {
-  return (process.env.GEMINI_MODEL || 'gemini-2.5-flash-lite').trim();
-}
 
 async function gemini(
   system: string,
   contents: unknown[],
   json: boolean,
-  maxOutputTokens = 400,
-): Promise<{ text: string | null; reason: string; model?: string }> {
+  maxOutputTokens = 750,
+): Promise<{ text: string | null; reason: string; model?: string; serverMs: number }> {
+  const start = Date.now();
   const key = process.env.GEMINI_API_KEY?.trim();
-  if (!key) return { text: null, reason: 'missing_key' };
+  if (!key) return { text: null, reason: 'missing_key', serverMs: Date.now() - start };
 
   const model = getModel();
   try {
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-      signal: AbortSignal.timeout(8500),
+      signal: AbortSignal.timeout(15000),
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: system }] },
         contents,
         generationConfig: {
-          temperature: 0.2,
+          temperature: 0.3,
           maxOutputTokens,
           ...(json ? { responseMimeType: 'application/json' } : {}),
         },
@@ -104,14 +60,14 @@ async function gemini(
     });
     if (!r.ok) {
       const errText = await r.text().catch(() => '');
-      return { text: null, reason: `http_${r.status}_${model}:${errText.slice(0, 120)}` };
+      return { text: null, reason: `http_${r.status}_${model}:${errText.slice(0, 140)}`, serverMs: Date.now() - start };
     }
     const j = (await r.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
     const out = j.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || null;
-    if (!out) return { text: null, reason: `empty_response_${model}` };
-    return { text: out, reason: 'ok', model };
+    if (!out) return { text: null, reason: `empty_response_${model}`, serverMs: Date.now() - start };
+    return { text: out, reason: 'ok', model, serverMs: Date.now() - start };
   } catch (e) {
-    return { text: null, reason: `fetch_error:${e instanceof Error ? e.message : 'unknown'}` };
+    return { text: null, reason: `fetch_error:${e instanceof Error ? e.message : 'unknown'}`, serverMs: Date.now() - start };
   }
 }
 
@@ -151,47 +107,40 @@ export async function POST(req: Request) {
       sys,
       [{ role: 'user', parts: [{ text: `Subject: ${c.subject || 'general'}. Goal: ${c.goal || 'general review'}. Minutes: ${b.minutes ?? 25}.` }] }],
       true,
-      850,
+      900,
     );
     const q = res.text ? parseQuiz(res.text) : null;
-    return NextResponse.json(q ? { quiz: q, source: 'gemini', model: res.model } : { quiz: localQuiz(c), source: 'local', reason: res.reason });
+    return NextResponse.json(q ? { quiz: q, source: 'gemini', model: res.model, serverMs: res.serverMs } : { quiz: localQuiz(c), source: 'local', reason: res.reason, serverMs: res.serverMs });
   }
 
   if (b.mode === 'plan') {
     const hours = Number(b.plan?.hours) || 2;
     const target = b.plan?.target || c.goal || 'general revision';
-    const sys = `Study planner. ${who(c, target)} Give a concise Pomodoro study plan with short breaks and a 5-min recall check. Plain text, no tables.`;
+    const sys = `Study planner. ${who(c, target)} Give a clear Pomodoro study plan with short breaks and a 5-min recall check. Plain text, no tables.`;
     const res = await gemini(
       sys,
       [{ role: 'user', parts: [{ text: `${hours}h for ${target}. Subjects: ${c.subject || 'any'}.` }] }],
       false,
-      650,
+      850,
     );
-    if (res.text) return NextResponse.json({ text: res.text, source: 'gemini', model: res.model });
+    if (res.text) return NextResponse.json({ text: res.text, source: 'gemini', model: res.model, serverMs: res.serverMs });
     const blocks = Math.max(1, Math.round((hours * 60) / 30));
     const lines = Array.from({ length: blocks }, (_, i) => `${i + 1}. 25 min focus on ${target} (part ${i + 1}) + 5 min break`);
-    return NextResponse.json({ text: `${ar ? 'خطة مذاكرة' : 'Study plan'} (${hours}h):\n${lines.join('\n')}\n\nFinish with a 5-minute recall: close your notes and write what you remember.`, source: 'local', reason: res.reason });
+    return NextResponse.json({ text: `${ar ? 'خطة مذاكرة' : 'Study plan'} (${hours}h):\n${lines.join('\n')}\n\nFinish with a 5-minute recall: close your notes and write what you remember.`, source: 'local', reason: res.reason, serverMs: res.serverMs });
   }
 
-  const msgs = (b.messages ?? []).slice(-3).map((m) => ({
+  const msgs = (b.messages ?? []).slice(-5).map((m) => ({
     ...m,
-    text: m.text.length > 500 ? m.text.slice(-500) : m.text,
+    text: m.text.length > 800 ? m.text.slice(-800) : m.text,
   }));
   const last = msgs[msgs.length - 1]?.text ?? '';
   const replyInArabic = ar || isArabicText(last);
 
-  if (!b.image) {
-    const fast = instantReply(last, c);
-    if (fast) {
-      return NextResponse.json({ text: fast, source: 'gemini', model: 'instant-fast' });
-    }
-  }
-
   const sys =
     `Study companion. ${who(c, last)} ` +
     (b.socratic
-      ? 'SOCRATIC MODE: ask one short guiding question or tiny hint; never give the final answer directly.'
-      : 'Give a clear, accurate, direct answer first, then one short example if helpful.');
+      ? 'SOCRATIC MODE: guide step by step with clear questions and hints without giving the final answer directly.'
+      : 'Provide a complete, detailed, and well-structured explanation covering all key details, rules/formulas, definitions/conditions, and a concrete example.');
 
   const contents = msgs.map((m, i) => {
     const parts: unknown[] = [{ text: m.text }];
@@ -199,12 +148,12 @@ export async function POST(req: Request) {
     return { role: m.role === 'ai' ? 'model' : 'user', parts };
   });
 
-  const res = contents.length ? await gemini(sys, contents, false, 340) : { text: null, reason: 'no_messages', model: undefined };
-  if (res.text) return NextResponse.json({ text: res.text, source: 'gemini', model: res.model });
+  const res = contents.length ? await gemini(sys, contents, false, 750) : { text: null, reason: 'no_messages', model: undefined, serverMs: 0 };
+  if (res.text) return NextResponse.json({ text: res.text, source: 'gemini', model: res.model, serverMs: res.serverMs });
 
-  const smartFallback = replyInArabic
-    ? `الاتصال بالخادم أخذ وقتًا أطول من المعتاد الآن، لكن اكتب لي سؤالك أو المسألة بوضوح وسأساعدك خطوة بخطوة.`
-    : `The server took longer than usual just now—share your question or problem clearly and we will work through it step by step.`;
+  const fallbackText = replyInArabic
+    ? `تعذّر إكمال الرد الآن (${res.reason}). أعد المحاولة أو اكتب سؤالك بوضوح.`
+    : `Could not complete the response right now (${res.reason}). Please retry or clarify your question.`;
 
-  return NextResponse.json({ text: smartFallback, source: 'local', reason: res.reason });
+  return NextResponse.json({ text: fallbackText, source: 'local', reason: res.reason, serverMs: res.serverMs });
 }
