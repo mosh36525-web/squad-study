@@ -151,8 +151,7 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
   }, []);
 
   const notify = useCallback((s: string) => { setToast(s); setTimeout(() => setToast(''), 2800); }, []);
-  const daily = data.daily.date === today() ? data.daily : { date: today(), 
-, quiz: false, claimed: [] as string[] };
+  const daily = data.daily.date === today() ? data.daily : { date: today(), todos: 0, quiz: false, claimed: [] as string[] };
   const ctx: AiCtx = { name: profile.name, age: profile.age, grade: profile.grade, curriculum: profile.curriculum, subject: data.session.subject, goal: data.session.goal, lang };
 
   const activePrivateTopic = sanitizeNtfyTopic(ntfyTopic) || autoTopic;
