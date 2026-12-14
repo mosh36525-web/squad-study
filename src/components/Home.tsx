@@ -17,8 +17,7 @@ import { AiPanel, Quiz } from './Ai';
 type Data = {
   log: Record<string, number>;
 };
-const INIT: Data = { log: {}, todos: [], goals: [], session: { goal: '', subject: '' }, daily: { date: '', 
-, quiz: false, claimed: [] } };
+const INIT: Data = { log: {}, todos: [], goals: [], session: { goal: '', subject: '' }, daily: { date: '', todos: 0, quiz: false, claimed: [] } };
 type PT = { mode: 'pomodoro' | 'stopwatch'; running: boolean; base: number; since: number; pomMin?: number };
 type Panel = null | 'room' | 'ai' | 'shop' | 'settings' | 'quiz' | 'ntfy';
 const INFINITE_TASK_POOL: Array<{ ar: string; en: string }> = [
@@ -34,23 +33,25 @@ const INFINITE_TASK_POOL: Array<{ ar: string; en: string }> = [
   { ar: 'حدّد هدف الجلسة الجاية في جملة واحدة واضحة', en: 'Define the next session goal in one clear sentence' },
 ];
 
-function pickNextInfiniteTask(existingTitles: string[], lang: string, seed: number): string {
-  const normalizedExisting = new Set(existingTitles.map((t) => t.trim().toLowerCase()));
+function pickNextInfiniteTask(existingTexts: string[], lang: string, seed: number): string {
+  const normalizedExisting = new Set(existingTexts.map((t) => t.trim().toLowerCase()));
   for (let i = 0; i < INFINITE_TASK_POOL.length; i++) {
     const item = INFINITE_TASK_POOL[(seed + i) % INFINITE_TASK_POOL.length];
-    const title = lang === 'ar' ? item.ar : item.en;
-    if (!normalizedExisting.has(title.toLowerCase())) {
-      return title;
+    const text = lang === 'ar' ? item.ar : item.en;
+    if (!normalizedExisting.has(text.toLowerCase())) {
+      return text;
     }
   }
   const fallbackItem = INFINITE_TASK_POOL[seed % INFINITE_TASK_POOL.length];
-  const baseTitle = lang === 'ar' ? fallbackItem.ar : fallbackItem.en;
-  return `${baseTitle} #${(seed % 90) + 2}`;
+  const baseText = lang === 'ar' ? fallbackItem.ar : fallbackItem.en;
+  return `${baseText} #${(seed % 90) + 2}`;
 }
 
-function replenishCompletedTodos(prev
-, next
-, lang: string): Array<{ id: string; title: string; done: boolean }> {
+function replenishCompletedTodos(
+  prevTodos: Array<{ id: string; text: string; done: boolean }>,
+  nextTodos: Array<{ id: string; text: string; done: boolean }>,
+  lang: string
+): Array<{ id: string; text: string; done: boolean }> {
   let newlyCompleted = 0;
   for (const item of nextTodos) {
     const oldItem = prevTodos.find((x) => x.id === item.id);
@@ -62,40 +63,16 @@ function replenishCompletedTodos(prev
 
   const result = [...nextTodos];
   for (let k = 0; k < newlyCompleted; k++) {
-    const activeTitles = result.filter((t) => !t.done).map((t) => t.title);
-    const title = pickNextInfiniteTask(activeTitles, lang, Date.now() + result.length + k * 7);
+    const activeTexts = result.filter((t) => !t.done).map((t) => t.text);
+    const text = pickNextInfiniteTask(activeTexts, lang, Date.now() + result.length + k * 7);
     result.push({
       id: 'auto-' + Date.now() + '-' + k + '-' + Math.random().toString(36).slice(2, 6),
-      title,
+      text,
       done: false,
     });
   }
   return result;
 }
-const TASK_COINS = 10;
-const TASK_XP = 15;
-const SHOP = [
-  { id: '🔥', name: 'Streak flame', arName: 'لهب الحماس', price: 50 },
-  { id: '🦉', name: 'Night owl', arName: 'بومة الليل', price: 80 },
-  { id: '🛡️', name: 'Streak shield', arName: 'درع الحماية', price: 90 },
-  { id: '🚀', name: 'Rocket', arName: 'صاروخ الإنجاز', price: 120 },
-  { id: '👑', name: 'Crown', arName: 'تاج التفوق', price: 200 },
-  { id: '🧠', name: 'Big brain', arName: 'عقل خارق', price: 300 },
-];
-const QUICK_AVATARS = ['emoji:🎓', 'emoji:🚀', 'emoji:🧠', 'emoji:⚡', 'emoji:🦉'];
-
-function defaultPrivateTopic(code: string): string {
-  return sanitizeNtfyTopic(code);
-}
-
-function computeCurrentSeconds(pt: PT, atMs: number): number {
-  const delta = pt.running && pt.since > 0 ? Math.max(0, (atMs - pt.since) / 1000) : 0;
-  if (pt.mode === 'pomodoro') {
-    return Math.max(0, pt.base - delta);
-  }
-  return Math.max(0, pt.base + delta);
-}
-
 function loadSavedTimer(code: string): { pt: PT; pomMin: number } {
   const fallbackPom = 25;
   const fallbackPt: PT = { mode: 'pomodoro', running: false, base: fallbackPom * 60, since: 0, pomMin: fallbackPom };
@@ -464,16 +441,19 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
     const target = data.todos.find((x) => x.id === id);
     if (!target) return;
     const completing = !target.done;
-    setData((d) => ({
-      ...d,
-      
-, done: !x.done } : x)),
-      daily: {
-        ...(d.daily.date === today() ? d.daily : daily),
-        
-, (d.daily.date === today() ? d.daily.todos : 0) + (completing ? 1 : -1)),
-      },
-    }));
+    setData((d) => {
+      const updatedTodos = d.todos.map((x) => (x.id === id ? { ...x, done: !x.done } : x));
+      const finalTodos = replenishCompletedTodos(d.todos, updatedTodos, lang);
+      const baseDaily = d.daily.date === today() ? d.daily : daily;
+      return {
+        ...d,
+        todos: finalTodos,
+        daily: {
+          ...baseDaily,
+          todos: Math.max(0, (baseDaily.todos || 0) + (completing ? 1 : -1)),
+        },
+      };
+    });
     setProfile((p) => ({
       ...p,
       coins: Math.max(0, p.coins + (completing ? TASK_COINS : -TASK_COINS)),
@@ -483,7 +463,6 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
       notify(lang === 'ar' ? `أحسنت! +${TASK_COINS} 🪙 · +${TASK_XP} XP` : `Task done! +${TASK_COINS} 🪙 · +${TASK_XP} XP`);
     }
   };
-
   async function doCreateSquad() {
     if (!sqName.trim()) return;
     const code = await createSquad(sqName.trim());
