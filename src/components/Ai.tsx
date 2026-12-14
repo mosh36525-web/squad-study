@@ -25,13 +25,19 @@ function formatCleanText(raw: string): string {
 
 const QUICK_PROMPTS = [
   'اشرح قانون فيثاغورس مع مثال',
-  'اشرح قانون مساحة الدائرة مع مثال',
-  'اشرح قانون مندل الأول بالتفصيل',
+  'اديني قانون مساحة الدائرة ومحيطها',
+  'طب لو غيّرنا المعطيات، اعطني مثال تاني',
 ];
 
 export function AiPanel({ ctx }: { ctx: AiCtx }) {
+  const storageKey = `squad_study_ai_chat_${ctx.subject || 'all'}_${ctx.lang || 'auto'}`;
+  const welcomeMsg: M = {
+    role: 'ai',
+    text: `أهلاً ${ctx.name}! نقدر نفتح نقاش متواصل في أي قانون أو مسألة؛ اسألني وكمّل معي خطوة بخطوة.`,
+  };
+
   const [tab, setTab] = useState<'chat' | 'plan'>('chat');
-  const [msgs, setMsgs] = useState<M[]>([{ role: 'ai', text: `أهلاً ${ctx.name}! اسألني أي قانون أو مسألة أو صوّر تمرينك وسنشرحه خطوة بخطوة.` }]);
+  const [msgs, setMsgs] = useState<M[]>([welcomeMsg]);
   const [input, setInput] = useState('');
   const [img, setImg] = useState('');
   const [soc, setSoc] = useState(false);
@@ -45,6 +51,31 @@ export function AiPanel({ ctx }: { ctx: AiCtx }) {
   const [src, setSrc] = useState('');
   const file = useRef<HTMLInputElement>(null);
   const end = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(storageKey);
+      if (saved) {
+        const parsed = JSON.parse(saved) as M[];
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setMsgs(parsed.slice(-20));
+          return;
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+    setMsgs([{ role: 'ai', text: `أهلاً ${ctx.name}! نقدر نفتح نقاش متواصل في أي قانون أو مسألة؛ اسألني وكمّل معي خطوة بخطوة.` }]);
+  }, [storageKey, ctx.name]);
+
+  useEffect(() => {
+    try {
+      const compact = msgs.slice(-20).map(({ role, text, sec }) => ({ role, text, sec }));
+      window.localStorage.setItem(storageKey, JSON.stringify(compact));
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [msgs, storageKey]);
 
   useEffect(() => {
     end.current?.scrollIntoView({ behavior: 'smooth' });
@@ -63,6 +94,18 @@ export function AiPanel({ ctx }: { ctx: AiCtx }) {
     return () => window.clearInterval(id);
   }, [busy]);
 
+  function resetDiscussion() {
+    if (busy) return;
+    const fresh: M[] = [{ role: 'ai', text: `بدأنا نقاشًا جديدًا يا ${ctx.name}! عن إيه تحب نتكلم دلوقتي؟` }];
+    setMsgs(fresh);
+    setLastSec(null);
+    try {
+      window.localStorage.removeItem(storageKey);
+    } catch {
+      // ignore
+    }
+  }
+
   async function sendWithText(customText?: string) {
     const textToSend = (customText ?? input).trim();
     if ((!textToSend && !img) || busy) return;
@@ -77,7 +120,7 @@ export function AiPanel({ ctx }: { ctx: AiCtx }) {
       mode: 'chat',
       ctx,
       socratic: soc,
-      messages: next.slice(-5).map((m) => ({ role: m.role, text: m.text })),
+      messages: next.slice(-12).map((m) => ({ role: m.role, text: m.text })),
       image: userMsg.img ? { mime: 'image/jpeg', data: userMsg.img.split(',')[1] } : null,
     });
 
@@ -103,6 +146,11 @@ export function AiPanel({ ctx }: { ctx: AiCtx }) {
       <div className="mb-2.5 flex flex-wrap items-center gap-2">
         <button className={tab === 'chat' ? 'btn-violet' : 'btn-ghost'} onClick={() => setTab('chat')}>💬 Chat</button>
         <button className={tab === 'plan' ? 'btn-violet' : 'btn-ghost'} onClick={() => setTab('plan')}>🗓️ Planner</button>
+        {tab === 'chat' && (
+          <button type="button" className="btn-ghost text-xs" disabled={busy} onClick={resetDiscussion}>
+            🔄 نقاش جديد
+          </button>
+        )}
         <div className="ms-auto flex items-center gap-1.5">
           {busy && (
             <span className="inline-flex items-center gap-1 rounded-full border border-cyan-400/30 bg-cyan-500/15 px-2.5 py-0.5 font-mono text-xs tabular-nums text-cyan-200">
@@ -176,7 +224,7 @@ export function AiPanel({ ctx }: { ctx: AiCtx }) {
           <div className="mt-2 flex gap-2">
             <button className="btn-ghost" onClick={() => file.current?.click()}>{img ? '🖼️✓' : '🖼️'}</button>
             <input ref={file} hidden type="file" accept="image/*" onChange={async (e) => { const f = e.target.files?.[0]; if (f) setImg(await fileToDataUrl(f, 1024)); }} />
-            <input className="input" value={input} placeholder="اكتب سؤالك أو القانون…" onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void sendWithText(); }} />
+            <input className="input" value={input} placeholder="كمّل نقاشك أو اسأل قانونًا جديدًا…" onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void sendWithText(); }} />
             <button className="btn-violet" disabled={busy} onClick={() => void sendWithText()}>Send</button>
           </div>
         </>
