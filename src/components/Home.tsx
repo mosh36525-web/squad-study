@@ -16,6 +16,10 @@ import { AiPanel, Quiz } from './Ai';
 
 type Data = {
   log: Record<string, number>;
+  todos: Array<{ id: string; text: string; done: boolean }>;
+  goals: Array<{ id: string; text: string; done?: boolean }>;
+  session: { goal: string; subject: string };
+  daily: { date: string; todos: number; quiz: boolean; claimed: string[] };
 };
 const INIT: Data = { log: {}, todos: [], goals: [], session: { goal: '', subject: '' }, daily: { date: '', todos: 0, quiz: false, claimed: [] } };
 type PT = { mode: 'pomodoro' | 'stopwatch'; running: boolean; base: number; since: number; pomMin?: number };
