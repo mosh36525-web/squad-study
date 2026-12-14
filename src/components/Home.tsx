@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AiCtx, Member, Profile } from '@/lib/types';
 import { fileToDataUrl } from '@/lib/img';
+import { sendNtfyNotification, sanitizeNtfyTopic } from '@/lib/ntfy';
 import { tr, type K, type Lang } from '@/lib/i18n';
 import { useLocal } from '@/lib/useLocal';
 import { useRoom } from '@/lib/useRoom';
@@ -74,6 +75,11 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
 }) {
   const T = (k: K) => tr(lang, k);
   const [data, setData] = useLocal<Data>('squad.data.' + profile.code, INIT);
+  const [ntfyTopic, setNtfyTopic] = useLocal<string>('squad.ntfy.topic.' + profile.code, '');
+  const [ntfyRegistered, setNtfyRegistered] = useLocal<boolean>('squad.ntfy.registered.' + profile.code, false);
+  const [ntfyInput, setNtfyInput] = useState(ntfyTopic);
+  const [reminderNote, setReminderNote] = useState('');
+  const [reminderDelayMin, setReminderDelayMin] = useState(10);
   const room = useRoom(profile);
   const amb = useAmbient();
   const [panel, setPanel] = useState<Panel>(null);
@@ -95,14 +101,93 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
   const [sqCode, setSqCode] = useState('');
   const doneRoom = useRef(0);
   const avatarInputRef = useRef<HTMLInputElement>(null);
+  const reminderTimeoutRef = useRef<number | null>(null);
   const dataRef = useRef(data);
   const ptRef = useRef(pt);
   useEffect(() => { dataRef.current = data; });
   useEffect(() => { ptRef.current = pt; });
+  useEffect(() => { setNtfyInput(ntfyTopic); }, [ntfyTopic]);
+  useEffect(() => () => {
+    if (reminderTimeoutRef.current !== null) window.clearTimeout(reminderTimeoutRef.current);
+  }, []);
 
   const notify = useCallback((s: string) => { setToast(s); setTimeout(() => setToast(''), 2800); }, []);
   const daily = data.daily.date === today() ? data.daily : { date: today(), todos: 0, quiz: false, claimed: [] as string[] };
   const ctx: AiCtx = { name: profile.name, age: profile.age, grade: profile.grade, curriculum: profile.curriculum, subject: data.session.subject, goal: data.session.goal, lang };
+
+  async function saveAndRegisterNtfyChannel() {
+    const clean = sanitizeNtfyTopic(ntfyInput);
+    if (!clean) {
+      notify(lang === 'ar' ? 'اكتب اسم قناة صحيح لـ ntfy' : 'Enter a valid ntfy channel name');
+      return;
+    }
+    const isFirstRegistration = !ntfyRegistered || clean !== ntfyTopic;
+    setNtfyTopic(clean);
+    setNtfyInput(clean);
+
+    if (isFirstRegistration) {
+      const sent = await sendNtfyNotification({
+        topic: clean,
+        title: lang === 'ar' ? 'Squad Study · تفعيل القناة' : 'Squad Study · Channel Linked',
+        message:
+          lang === 'ar'
+            ? `مرحبًا ${profile.name} (${profile.grade})! تم تسجيل قناتك لأول مرة بنجاح؛ ستصلك هنا تذكيرات المذاكرة والتنبيهات المهمة.`
+            : `Welcome ${profile.name} (${profile.grade})! Your ntfy channel is now registered for study reminders and alerts.`,
+        priority: 'high',
+        tags: ['books', 'bell'],
+      });
+      setNtfyRegistered(true);
+      notify(
+        sent
+          ? (lang === 'ar' ? `تم ربط القناة ${clean} وإرسال إشعار التفعيل` : `Linked ${clean} and sent welcome alert`)
+          : (lang === 'ar' ? `تم حفظ القناة ${clean}` : `Saved channel ${clean}`),
+      );
+    } else {
+      notify(lang === 'ar' ? `تم تحديث القناة ${clean}` : `Updated channel ${clean}`);
+    }
+  }
+
+  async function triggerNtfyReminder() {
+    const clean = sanitizeNtfyTopic(ntfyTopic || ntfyInput);
+    if (!clean) {
+      notify(lang === 'ar' ? 'سجّل قناة ntfy أولًا' : 'Register an ntfy channel first');
+      return;
+    }
+    const text =
+      reminderNote.trim() ||
+      (lang === 'ar'
+        ? `تذكير مذاكرة لـ ${profile.name}: حان وقت التركيز على هدفك (${data.session.goal || profile.grade})!`
+        : `Study reminder for ${profile.name}: time to focus on ${data.session.goal || profile.grade}!`);
+
+    const delayMs = Math.max(0, Number(reminderDelayMin) || 0) * 60 * 1000;
+    if (reminderTimeoutRef.current !== null) window.clearTimeout(reminderTimeoutRef.current);
+
+    if (delayMs === 0) {
+      const ok = await sendNtfyNotification({
+        topic: clean,
+        title: lang === 'ar' ? 'تذكير مذاكرة · Squad Study' : 'Study Reminder · Squad Study',
+        message: text,
+        priority: 'high',
+        tags: ['alarm_clock', 'memo'],
+      });
+      notify(ok ? (lang === 'ar' ? 'تم إرسال التذكير إلى ntfy' : 'Reminder sent to ntfy') : (lang === 'ar' ? 'تعذّر إرسال التذكير' : 'Failed to send reminder'));
+    } else {
+      reminderTimeoutRef.current = window.setTimeout(() => {
+        void sendNtfyNotification({
+          topic: clean,
+          title: lang === 'ar' ? 'تنبيه ريمايندر · Squad Study' : 'Scheduled Reminder · Squad Study',
+          message: text,
+          priority: 'urgent',
+          tags: ['warning', 'alarm_clock'],
+        });
+      }, delayMs);
+      notify(
+        lang === 'ar'
+          ? `تم ضبط الريمايندر بعد ${reminderDelayMin} دقيقة على ${clean}`
+          : `Reminder scheduled in ${reminderDelayMin}m on ${clean}`,
+      );
+    }
+  }
 
   const persistTimerSnapshot = useCallback((pauseIfRunning = false) => {
     try {
@@ -605,6 +690,45 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
                 ))}
               </div>
             </div>
+
+            <div className="space-y-2 rounded-2xl border border-cyan-400/20 bg-cyan-500/5 p-3">
+              <p className="text-xs font-semibold text-cyan-200">
+                🔔 {lang === 'ar' ? 'ربط قناة ntfy للتنبيهات والريمايندرز' : 'ntfy Channel Alerts & Reminders'}
+              </p>
+              <div className="flex gap-2">
+                <input
+                  className="input"
+                  value={ntfyInput}
+                  onChange={(e) => setNtfyInput(e.target.value)}
+                  placeholder={lang === 'ar' ? 'اسم القناة مثل: squad-mohammed' : 'Channel topic e.g. squad-mohammed'}
+                />
+                <button type="button" className="btn-jade shrink-0 text-xs" onClick={() => void saveAndRegisterNtfyChannel()}>
+                  {ntfyRegistered && ntfyTopic ? (lang === 'ar' ? 'تحديث' : 'Update') : (lang === 'ar' ? 'تسجيل القناة' : 'Register')}
+                </button>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <input
+                  className="input flex-1"
+                  value={reminderNote}
+                  onChange={(e) => setReminderNote(e.target.value)}
+                  placeholder={lang === 'ar' ? 'نص التذكير أو الريمايندر…' : 'Reminder message…'}
+                />
+                <select
+                  className="input w-28"
+                  value={reminderDelayMin}
+                  onChange={(e) => setReminderDelayMin(Number(e.target.value))}
+                >
+                  <option value={0} className="bg-ink-2">{lang === 'ar' ? 'الآن' : 'Now'}</option>
+                  <option value={5} className="bg-ink-2">5m</option>
+                  <option value={10} className="bg-ink-2">10m</option>
+                  <option value={25} className="bg-ink-2">25m</option>
+                </select>
+                <button type="button" className="btn-gold shrink-0 text-xs" onClick={() => void triggerNtfyReminder()}>
+                  ⏰ {lang === 'ar' ? 'إرسال تذكير' : 'Remind'}
+                </button>
+              </div>
+            </div>
+
             <div className="grid gap-2 sm:grid-cols-2">
               <input className="input" value={profile.name} onChange={(e) => setProfile((p) => ({ ...p, name: e.target.value }))} placeholder={T('name')} />
               <input className="input" value={profile.grade} onChange={(e) => setProfile((p) => ({ ...p, grade: e.target.value }))} placeholder={T('grade')} />
