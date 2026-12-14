@@ -77,6 +77,13 @@ function replenishCompletedTodos(
   }
   return result;
 }
+function computeCurrentSeconds(pt: PT, nowMs: number): number {
+  const base = typeof pt.base === "number" && Number.isFinite(pt.base) ? pt.base : 0;
+  if (!pt.running || !pt.since) return Math.max(0, pt.mode === "pomodoro" ? base : base);
+  const elapsed = Math.max(0, (nowMs - pt.since) / 1000);
+  return pt.mode === "pomodoro" ? Math.max(0, base - elapsed) : Math.max(0, base + elapsed);
+}
+
 function loadSavedTimer(code: string): { pt: PT; pomMin: number } {
   const fallbackPom = 25;
   const fallbackPt: PT = { mode: 'pomodoro', running: false, base: fallbackPom * 60, since: 0, pomMin: fallbackPom };
