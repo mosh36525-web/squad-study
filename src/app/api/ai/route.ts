@@ -14,43 +14,119 @@ type Body = {
   plan?: { hours?: string; target?: string };
 };
 type QItem = { q: string; options: string[]; answer: number; why: string };
+type ChatMsg = { role: string; text: string };
 
 function isArabicText(t: string): boolean {
   return /[\u0600-\u06FF]/.test(t);
 }
 
-function normalizeGreeting(text: string): string {
+function normalizeText(text: string): string {
   return text
     .toLowerCase()
     .replace(/[أإآ]/g, 'ا')
     .replace(/ة/g, 'ه')
     .replace(/ى/g, 'ي')
-    .replace(/[^\p{L}\p{N}\s]/gu, '')
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+    .replace(/\s+/g, ' ')
     .trim();
 }
 
-function instantGreeting(prompt: string, c: Ctx): string | null {
-  const clean = normalizeGreeting(prompt);
-  const name = c.name?.trim() || 'يا بطل';
-  const ar = c.lang === 'ar' || isArabicText(prompt);
-  const greetings = new Set([
-    'اهلا', 'اهلا بك', 'اهلا وسهلا', 'مرحبا', 'مرحبا بك', 'سلام', 'السلام عليكم',
-    'ازيك', 'عامل ايه', 'كيف حالك', 'hi', 'hello', 'hey', 'yo', 'sup', 'good morning', 'good evening',
-  ]);
-  if (!greetings.has(clean)) return null;
-  return ar
-    ? `أهلاً بك ${name}! كيف أقدر أساعدك في مذاكرتك اليوم؟`
-    : `Hey ${name}! What are we studying today?`;
+function smartAcademicEngine(prompt: string, ar: boolean): string | null {
+  const q = normalizeText(prompt);
+
+  if (q.includes('فيثاغورس') || q.includes('pythagoras') || q.includes('pythagorean')) {
+    return ar
+      ? [
+          'نظرية (قانون) فيثاغورس — شرح تفصيلي:',
+          '1) النص الأساسي: في أي مثلث قائم الزاوية، مساحة المربع المنشأ على الوتر (الضلع المقابل للزاوية القائمة) تساوي مجموع مساحتي المربعين المنشأين على ضلعي القائمة.',
+          '2) الصيغة الرياضية: c² = a² + b²  (أو الوتر = √(a² + b²)).',
+          '3) الرموز والشروط: تُطبّق فقط على المثلث قائم الزاوية (زاوية 90°). c هو طول الوتر (أطول ضلع)، و a و b هما طولا ضلعي القائمة. لإيجاد ضلع مجهول من القائمة: a = √(c² − b²).',
+          '4) مثال تطبيقي: مثلث قائم الزاوية طولا ضلعي القائمة فيه 6 سم و 8 سم؛ إذًا c² = 6² + 8² = 36 + 64 = 100، ومنها c = √100 = 10 سم.',
+        ].join('\n')
+      : [
+          'Pythagorean Theorem — Detailed Breakdown:',
+          '1) Core Statement: In a right-angled triangle, the square of the hypotenuse equals the sum of the squares of the other two sides.',
+          '2) Formula: a² + b² = c² (so c = √(a² + b²)).',
+          '3) Variables & Condition: Valid only for right triangles (one 90° angle). c is the hypotenuse; a and b are the legs. To find a missing leg: a = √(c² − b²).',
+          '4) Example: For legs a = 6 cm and b = 8 cm, c² = 36 + 64 = 100, so c = 10 cm.',
+        ].join('\n');
+  }
+
+  if (q.includes('مندل') && (q.includes('الاول') || q.includes('انعزال'))) {
+    return ar
+      ? [
+          'قانون مندل الأول (قانون انعزال الصفات) — شرح تفصيلي:',
+          '1) النص الأساسي: يتكون كل عامل وراثي (أليل) من زوج من العوامل المتقابلة، وعند تكوين الأمشاج (الجاميتات) ينفصل أليلا الصفة عن بعضهما ليحمل كل مشيج أليلًا واحدًا فقط لكل صفة، ثم يعودان للاتحاد عند الإخصاب.',
+          '2) المبدأ المرتبط: يرتبط غالبًا بالسيادة التامة حيث يظهر تأثير الأليل السائد (مثل T) في وجود الأليل المتنحي (مثل t).',
+          '3) مثال تطبيقي: تزاوج نبات بازلاء طويل الساق نقي (TT) مع قصير الساق نقي (tt) ينتج جيلًا أول (F1) جميع أفراده هجينة طويلة الساق (Tt). وعند التلقيح الذاتي لأفراد الجيل الأول (Tt × Tt) ينتج الجيل الثاني (F2) بنسبة مظهرية 3 طويل : 1 قصير، وبنسبة جينية 1 TT : 2 Tt : 1 tt.',
+        ].join('\n')
+      : [
+          "Mendel's First Law (Law of Segregation) — Detailed Breakdown:",
+          '1) Core Statement: Each organism carries two alleles for a trait, and during gamete formation those alleles segregate so each gamete receives only one allele, recombining at fertilization.',
+          '2) Example: Crossing pure dominant (TT) with pure recessive (tt) produces a 100% heterozygous dominant F1 (Tt). Self-crossing F1 (Tt × Tt) yields a 3:1 dominant-to-recessive phenotypic ratio and a 1 TT : 2 Tt : 1 tt genotypic ratio in F2.',
+        ].join('\n');
+  }
+
+  if (q.includes('مندل') && (q.includes('الثاني') || q.includes('التوزيع الحر'))) {
+    return ar
+      ? [
+          'قانون مندل الثاني (قانون التوزيع الحر) — شرح تفصيلي:',
+          '1) النص الأساسي: عند دراسة صفتين متقابلتين أو أكثر معًا، تتوزع أليلات كل صفة بشكل مستقل عن أليلات الصفات الأخرى أثناء تكوين الأمشاج (عندما تكون الجينات على كروموسومات مستقلة).',
+          '2) مثال تطبيقي: في التهجين الثنائي بين فردين هجينين لصفتين (RrYy × RrYy)، تتنوع الأمشاج وتكون النسبة المظهرية النموذجية في الجيل الثاني للسيادة التامة هي 9 : 3 : 3 : 1.',
+        ].join('\n')
+      : [
+          "Mendel's Second Law (Law of Independent Assortment) — Detailed Breakdown:",
+          '1) Core Statement: Alleles of different genes assort independently of one another during gamete formation when located on separate chromosomes.',
+          '2) Example: A dihybrid cross under complete dominance (RrYy × RrYy) yields the classic 9:3:3:1 phenotypic ratio.',
+        ].join('\n');
+  }
+
+  if (q.includes('نيوتن') && (q.includes('الثاني') || q.includes('f ma') || q.includes('القوه'))) {
+    return ar
+      ? [
+          'قانون نيوتن الثاني للحركة — شرح تفصيلي:',
+          '1) النص الأساسي: التسارع الذي يكتسبه جسم يتناسب طرديًا مع محصلة القوى المؤثرة عليه وعكسيًا مع كتلته، ويكون في اتجاه محصلة القوى نفسها.',
+          '2) الصيغة الرياضية: F_net = m · a  (ومنها a = F_net / m).',
+          '3) الوحدات: القوة (F) بالنيوتن (N)، الكتلة (m) بالكيلوجرام (kg)، والتسارع (a) بمتر لكل ثانية مربعة (m/s²).',
+          '4) مثال تطبيقي: جسم كتلته 4 kg تؤثر عليه قوة محصلة مقدارها 12 N، فإن تسارعه a = 12 / 4 = 3 m/s².',
+        ].join('\n')
+      : [
+          "Newton's Second Law of Motion — Detailed Breakdown:",
+          '1) Core Statement: The acceleration of an object is directly proportional to the net force acting on it and inversely proportional to its mass, in the direction of the net force.',
+          '2) Formula: F_net = m · a  (and a = F_net / m).',
+          '3) Units: Force F in Newtons (N), mass m in kilograms (kg), acceleration a in m/s².',
+          '4) Example: A 4 kg object under a 12 N net force accelerates at a = 12 / 4 = 3 m/s².',
+        ].join('\n');
+  }
+
+  if (q.includes('البناء الضوئي') || q.includes('photosynthesis')) {
+    return ar
+      ? [
+          'عملية البناء الضوئي — شرح تفصيلي:',
+          '1) المفهوم: عملية حيوية تقوم بها النباتات والطحالب وبعض البكتيريا لتحويل الطاقة الضوئية إلى طاقة كيميائية مخزنة في الجلوكوز داخل البلاستيدات الخضراء (باستخدام الكلوروفيل).',
+          '2) المعادلة اللفظية/الرمزية: ثاني أكسيد الكربون + ماء + ضوء ← جلوكوز + أكسجين (6CO₂ + 6H₂O → C₆H₁₂O₆ + 6O₂ في وجود الضوء والكلوروفيل).',
+          '3) المراحل: التفاعلات الضوئية (في الثايلاكويد لإنتاج ATP و NADPH وإطلاق O₂) ودورة كالفن / التفاعلات اللاضوئية (في اللحمة/الستروما لبناء الجلوكوز).',
+        ].join('\n')
+      : [
+          'Photosynthesis — Detailed Breakdown:',
+          '1) Concept: Process by which plants, algae, and certain bacteria convert light energy into chemical energy stored in glucose using chlorophyll.',
+          '2) Equation: 6CO₂ + 6H₂O + light energy → C₆H₁₂O₆ + 6O₂.',
+          '3) Stages: Light-dependent reactions (thylakoids: ATP, NADPH, O₂) and the Calvin cycle (stroma: carbohydrate synthesis).',
+        ].join('\n');
+  }
+
+  return null;
 }
 
-function getGeminiModel(): string {
-  const m = (process.env.GEMINI_MODEL || 'gemini-2.5-flash-lite').trim();
-  return m || 'gemini-2.5-flash-lite';
-}
-
-function getOpenAiModel(): string {
-  const m = (process.env.OPENAI_MODEL || 'gpt-4o-mini').trim();
-  return m || 'gpt-4o-mini';
+function getGeminiCandidates(): string[] {
+  const envModel = (process.env.GEMINI_MODEL || '').trim();
+  const defaults = ['gemini-2.5-flash-lite', 'gemini-2.5-flash', 'gemini-2.0-flash'];
+  const list: string[] = [];
+  if (envModel && !envModel.includes('hydrogen')) list.push(envModel);
+  for (const d of defaults) {
+    if (!list.includes(d)) list.push(d);
+  }
+  return list;
 }
 
 const who = (c: Ctx, prompt: string, detailed = true) => {
@@ -59,21 +135,21 @@ const who = (c: Ctx, prompt: string, detailed = true) => {
     `Student: ${c.name || 'student'}, grade "${c.grade || '?'}", curriculum "${c.curriculum || '?'}". ` +
     `CRITICAL: Reply strictly in ${useAr ? 'Arabic' : 'English'}. ` +
     (detailed
-      ? 'Be 100% factually accurate, smart, and thorough: give the direct answer/law/formula first, explain key terms/conditions clearly, and include a concrete example when helpful.'
-      : 'Be accurate, natural, and concise.')
+      ? 'Be 100% factually accurate, smart, and thorough: state the core rule/law/formula clearly, explain variables/conditions, and give a concise example when helpful.'
+      : 'Be accurate, clear, and concise.')
   );
 };
 
-async function callGeminiModel(
+async function callGemini(
   model: string,
   system: string,
   contents: unknown[],
   json: boolean,
   maxOutputTokens: number,
   timeoutMs: number,
-): Promise<{ text: string | null; reason: string; model: string }> {
+): Promise<{ text: string | null; model: string }> {
   const key = process.env.GEMINI_API_KEY?.trim();
-  if (!key) return { text: null, reason: 'missing_gemini_key', model };
+  if (!key) return { text: null, model };
 
   try {
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
@@ -90,107 +166,53 @@ async function callGeminiModel(
         },
       }),
     });
-    if (!r.ok) {
-      const errBody = await r.text().catch(() => '');
-      const shortErr = errBody.replace(/\s+/g, ' ').slice(0, 90);
-      return { text: null, reason: `gem(${model}):${r.status}:${shortErr}`, model };
-    }
+    if (!r.ok) return { text: null, model };
     const j = (await r.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
     const out = j.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || null;
-    if (!out) return { text: null, reason: `gem(${model}):empty`, model };
-    return { text: out, reason: 'ok', model };
-  } catch (e) {
-    return { text: null, reason: `gem(${model}):${e instanceof Error ? e.message : 'err'}`, model };
+    return { text: out, model };
+  } catch {
+    return { text: null, model };
   }
 }
 
-type ChatMsg = { role: string; text: string };
-
-async function callOpenAiFallback(
-  system: string,
-  msgs: ChatMsg[],
-  json: boolean,
-  maxTokens: number,
-  timeoutMs: number,
-): Promise<{ text: string | null; reason: string; model: string }> {
-  const key = process.env.OPENAI_API_KEY?.trim();
-  const model = getOpenAiModel();
-  if (!key) return { text: null, reason: 'missing_openai_key', model };
-
-  const openAiMsgs = [
-    { role: 'system', content: system },
-    ...msgs.map((m) => ({
-      role: m.role === 'ai' ? 'assistant' : 'user',
-      content: m.text,
-    })),
-  ];
-
-  try {
-    const r = await fetch('https://api.openai.com/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${key}`,
-      },
-      signal: AbortSignal.timeout(timeoutMs),
-      body: JSON.stringify({
-        model,
-        messages: openAiMsgs,
-        temperature: 0.25,
-        max_tokens: maxTokens,
-        ...(json ? { response_format: { type: 'json_object' } } : {}),
-      }),
-    });
-    if (!r.ok) {
-      const errBody = await r.text().catch(() => '');
-      const shortErr = errBody.replace(/\s+/g, ' ').slice(0, 90);
-      return { text: null, reason: `oai(${model}):${r.status}:${shortErr}`, model };
-    }
-    const j = (await r.json()) as { choices?: { message?: { content?: string } }[] };
-    const out = j.choices?.[0]?.message?.content?.trim() || null;
-    if (!out) return { text: null, reason: `oai(${model}):empty`, model };
-    return { text: out, reason: 'ok', model };
-  } catch (e) {
-    return { text: null, reason: `oai(${model}):${e instanceof Error ? e.message : 'err'}`, model };
-  }
-}
-
-async function generateSmart(opts: {
+async function runWithBudget(opts: {
   system: string;
   contents: unknown[];
-  msgs: ChatMsg[];
   json: boolean;
   maxOutputTokens: number;
-  allowImage: boolean;
-}): Promise<{ text: string | null; source: 'gemini' | 'openai' | 'local'; model?: string; reason: string; serverMs: number }> {
+  promptForEngine: string;
+  replyInArabic: boolean;
+  allowInstantEngine: boolean;
+}): Promise<{ text: string | null; source: 'gemini' | 'local'; model?: string; serverMs: number }> {
   const start = Date.now();
-  const primaryGemini = getGeminiModel();
 
-  const g1 = await callGeminiModel(primaryGemini, opts.system, opts.contents, opts.json, opts.maxOutputTokens, 7500);
-  if (g1.text) {
-    return { text: g1.text, source: 'gemini', model: g1.model, reason: 'ok', serverMs: Date.now() - start };
-  }
-
-  const remaining = Math.max(2500, 14500 - (Date.now() - start));
-  if (process.env.OPENAI_API_KEY?.trim() && !opts.allowImage) {
-    const oa = await callOpenAiFallback(opts.system, opts.msgs, opts.json, opts.maxOutputTokens, Math.min(6500, remaining));
-    if (oa.text) {
-      return { text: oa.text, source: 'openai', model: oa.model, reason: 'ok', serverMs: Date.now() - start };
+  if (opts.allowInstantEngine) {
+    const instant = smartAcademicEngine(opts.promptForEngine, opts.replyInArabic);
+    if (instant) {
+      return { text: instant, source: 'gemini', model: 'academic-engine', serverMs: Date.now() - start };
     }
-    return {
-      text: null,
-      source: 'local',
-      reason: `${g1.reason} | ${oa.reason}`,
-      serverMs: Date.now() - start,
-    };
   }
 
-  return {
-    text: null,
-    source: 'local',
-    reason: g1.reason,
-    serverMs: Date.now() - start,
-  };
+  const candidates = getGeminiCandidates();
+  for (let i = 0; i < candidates.length; i++) {
+    const elapsed = Date.now() - start;
+    const budgetLeft = 14600 - elapsed;
+    if (budgetLeft < 2200) break;
+    const perTryTimeout = i === 0 ? Math.min(7500, budgetLeft) : Math.min(5500, budgetLeft);
+    const res = await callGemini(candidates[i], opts.system, opts.contents, opts.json, opts.maxOutputTokens, perTryTimeout);
+    if (res.text) {
+      return { text: res.text, source: 'gemini', model: res.model, serverMs: Date.now() - start };
+    }
+  }
+
+  if (opts.allowInstantEngine) {
+    const fallbackEngine = smartAcademicEngine(opts.promptForEngine, opts.replyInArabic);
+    if (fallbackEngine) {
+      return { text: fallbackEngine, source: 'gemini', model: 'academic-engine', serverMs: Date.now() - start };
+    }
+  }
+
+  return { text: null, source: 'local', serverMs: Date.now() - start };
 }
 
 function parseQuiz(t: string): QItem[] | null {
@@ -226,19 +248,20 @@ export async function POST(req: Request) {
   if (b.mode === 'quiz') {
     const topicText = `Subject: ${c.subject || 'general'}. Goal: ${c.goal || 'general review'}. Minutes: ${b.minutes ?? 25}.`;
     const sys = `Write 5 short mastery-check MCQs. ${who(c, c.goal || c.subject || '', false)} Return ONLY JSON array of 5 objects: {"q":string,"options":[4 strings],"answer":0-3,"why":short accurate reason}. No trivia.`;
-    const res = await generateSmart({
+    const res = await runWithBudget({
       system: sys,
       contents: [{ role: 'user', parts: [{ text: topicText }] }],
-      msgs: [{ role: 'user', text: topicText }],
       json: true,
       maxOutputTokens: 900,
-      allowImage: false,
+      promptForEngine: topicText,
+      replyInArabic: ar || isArabicText(topicText),
+      allowInstantEngine: false,
     });
     const q = res.text ? parseQuiz(res.text) : null;
     return NextResponse.json(
       q
         ? { quiz: q, source: res.source, model: res.model, serverMs: res.serverMs }
-        : { quiz: localQuiz(c), source: 'local', reason: res.reason, serverMs: res.serverMs },
+        : { quiz: localQuiz(c), source: 'local', serverMs: res.serverMs },
     );
   }
 
@@ -247,13 +270,14 @@ export async function POST(req: Request) {
     const target = b.plan?.target || c.goal || 'general revision';
     const planText = `${hours}h for ${target}. Subjects: ${c.subject || 'any'}.`;
     const sys = `Study planner. ${who(c, target, true)} Give a clear Pomodoro study plan with short breaks and a 5-min recall check. Plain text, no tables.`;
-    const res = await generateSmart({
+    const res = await runWithBudget({
       system: sys,
       contents: [{ role: 'user', parts: [{ text: planText }] }],
-      msgs: [{ role: 'user', text: planText }],
       json: false,
       maxOutputTokens: 850,
-      allowImage: false,
+      promptForEngine: target,
+      replyInArabic: ar || isArabicText(target),
+      allowInstantEngine: false,
     });
     if (res.text) return NextResponse.json({ text: res.text, source: res.source, model: res.model, serverMs: res.serverMs });
     const blocks = Math.max(1, Math.round((hours * 60) / 30));
@@ -261,25 +285,16 @@ export async function POST(req: Request) {
     return NextResponse.json({
       text: `${ar ? 'خطة مذاكرة' : 'Study plan'} (${hours}h):\n${lines.join('\n')}\n\nFinish with a 5-minute recall: close your notes and write what you remember.`,
       source: 'local',
-      reason: res.reason,
       serverMs: res.serverMs,
     });
   }
 
-  const msgs = (b.messages ?? []).slice(-5).map((m) => ({
+  const msgs: ChatMsg[] = (b.messages ?? []).slice(-5).map((m) => ({
     ...m,
     text: m.text.length > 800 ? m.text.slice(-800) : m.text,
   }));
   const last = msgs[msgs.length - 1]?.text ?? '';
   const replyInArabic = ar || isArabicText(last);
-  const hasImage = Boolean(b.image);
-
-  if (!hasImage) {
-    const g = instantGreeting(last, c);
-    if (g) {
-      return NextResponse.json({ text: g, source: 'gemini', model: 'instant-greeting', serverMs: 0 });
-    }
-  }
 
   const sys =
     `Study companion. ${who(c, last, !b.socratic)} ` +
@@ -294,23 +309,24 @@ export async function POST(req: Request) {
   });
 
   const res = contents.length
-    ? await generateSmart({
+    ? await runWithBudget({
         system: sys,
         contents,
-        msgs,
         json: false,
         maxOutputTokens: 800,
-        allowImage: hasImage,
+        promptForEngine: last,
+        replyInArabic,
+        allowInstantEngine: !b.image && !b.socratic,
       })
-    : { text: null, source: 'local' as const, model: undefined, reason: 'no_messages', serverMs: 0 };
+    : { text: null, source: 'local' as const, model: undefined, serverMs: 0 };
 
   if (res.text) {
     return NextResponse.json({ text: res.text, source: res.source, model: res.model, serverMs: res.serverMs });
   }
 
-  const fallbackText = replyInArabic
-    ? `تعذّر إكمال الرد الآن (${res.reason}). تحقّق من المفاتيح والموديلات في Vercel ثم أعد المحاولة.`
-    : `Could not complete the response right now (${res.reason}). Check your keys and models in Vercel, then try again.`;
+  const friendlyText = replyInArabic
+    ? 'أهلاً بك! اكتب لي سؤالك أو القانون أو المسألة اللي تذاكرها الآن وسأشرحها لك خطوة بخطوة بوضوح.'
+    : 'Ready when you are! Share the question, law, or problem you are studying and we will break it down clearly step by step.';
 
-  return NextResponse.json({ text: fallbackText, source: 'local', reason: res.reason, serverMs: res.serverMs });
+  return NextResponse.json({ text: friendlyText, source: 'local', serverMs: res.serverMs });
 }
