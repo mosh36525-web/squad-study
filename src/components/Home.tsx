@@ -131,10 +131,10 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
   const ntfyAppUrl = `ntfy://ntfy.sh/${encodeURIComponent(activePrivateTopic)}`;
   const ntfyQrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(ntfyWebUrl)}`;
 
-  const pushToPrivateChannel = useCallback(async (title: string, message: string, priority: 'default' | 'high' | 'urgent' = 'high', tags: string[] = ['bell']) => {
+  const pushToPrivateChannel = useCallback(async (title: string, message: string, priority: 'default' | 'high' | 'urgent' = 'high', tags: string[] = ['bell'], delay?: string) => {
     const targetTopic = sanitizeNtfyTopic(ntfyTopic) || autoTopic;
     if (!targetTopic) return false;
-    return sendNtfyNotification({ topic: targetTopic, title, message, priority, tags });
+    return sendNtfyNotification({ topic: targetTopic, title, message, priority, tags, delay });
   }, [ntfyTopic, autoTopic]);
 
   // Auto-provision private ntfy channel on first visit without manual setup
@@ -219,31 +219,24 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
     const delayMs = Math.max(0, Number(reminderDelayMin) || 0) * 60 * 1000;
     if (reminderTimeoutRef.current !== null) window.clearTimeout(reminderTimeoutRef.current);
 
-    if (delayMs === 0) {
-      const ok = await sendNtfyNotification({
-        topic: clean,
-        title: lang === 'ar' ? 'تذكير مذاكرة · Squad Study' : 'Study Reminder · Squad Study',
-        message: text,
-        priority: 'high',
-        tags: ['alarm_clock', 'memo'],
-      });
-      notify(ok ? (lang === 'ar' ? `تم إرسال التذكير إلى ${clean}` : `Reminder sent to ${clean}`) : (lang === 'ar' ? 'تعذّر إرسال التذكير' : 'Failed to send reminder'));
-    } else {
-      reminderTimeoutRef.current = window.setTimeout(() => {
-        void sendNtfyNotification({
-          topic: clean,
-          title: lang === 'ar' ? 'تنبيه ريمايندر · Squad Study' : 'Scheduled Reminder · Squad Study',
-          message: text,
-          priority: 'urgent',
-          tags: ['warning', 'alarm_clock'],
-        });
-      }, delayMs);
-      notify(
-        lang === 'ar'
-          ? `تم ضبط الريمايندر بعد ${reminderDelayMin} دقيقة على ${clean}`
-          : `Reminder scheduled in ${reminderDelayMin}m on ${clean}`,
-      );
-    }
+    const delayStr = delayMs > 0 ? `${Math.max(1, Number(reminderDelayMin))}m` : undefined;
+    const ok = await sendNtfyNotification({
+      topic: clean,
+      title: delayStr
+        ? (lang === 'ar' ? 'تنبيه ريمايندر · Squad Study' : 'Scheduled Reminder · Squad Study')
+        : (lang === 'ar' ? 'تذكير مذاكرة · Squad Study' : 'Study Reminder · Squad Study'),
+      message: text,
+      priority: delayStr ? 'urgent' : 'high',
+      tags: ['alarm_clock', 'memo'],
+      delay: delayStr,
+    });
+    notify(
+      ok
+        ? (delayStr
+            ? (lang === 'ar' ? `تمت جدولة التنبيه بعد ${reminderDelayMin} دقيقة (يصل والموبايل مقفول)` : `Scheduled in ${reminderDelayMin}m (delivers even when locked)`)
+            : (lang === 'ar' ? `تم إرسال التذكير إلى ${clean}` : `Reminder sent to ${clean}`))
+        : (lang === 'ar' ? 'تعذّر إرسال التذكير' : 'Failed to send reminder'),
+    );
   }
 
   const persistTimerSnapshot = useCallback((pauseIfRunning = false) => {
@@ -487,10 +480,19 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
                   void pushToPrivateChannel(
                     lang === 'ar' ? 'وقت البريك · 5 دقائق' : 'Break Started · 5m',
                     lang === 'ar'
-                      ? `خذ بريك لمدة 5 دقائق يا ${profile.name}؛ هنبهك أول ما البريك يخلص.`
-                      : `Take a 5-minute break ${profile.name}; we will alert you when it ends.`,
+                      ? `خذ بريك لمدة 5 دقائق يا ${profile.name}؛ هيوصلك تنبيه أول ما البريك يخلص حتى لو قافل الموبايل.`
+                      : `Take a 5-minute break ${profile.name}; you will get an alert when it ends even if locked.`,
                     'default',
                     ['coffee', 'hourglass'],
+                  );
+                  void pushToPrivateChannel(
+                    lang === 'ar' ? 'البريك خلص · ارجع للمذاكرة' : 'Break Over · Back to Study',
+                    lang === 'ar'
+                      ? `البريك خلص يا ${profile.name}! ارجع لجلسة التركيز الآن.`
+                      : `Your 5-minute break is over ${profile.name}! Time to focus.`,
+                    'urgent',
+                    ['alarm_clock', 'books'],
+                    '5m',
                   );
                 }}
               >

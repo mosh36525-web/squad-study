@@ -1,36 +1,47 @@
-﻿export function sanitizeNtfyTopic(raw: string): string {
-  return raw
-    .trim()
-    .replace(/^https?:\/\/ntfy\.sh\//i, '')
-    .replace(/[^a-zA-Z0-9_-]/g, '-')
-    .replace(/-+/g, '-')
-    .replace(/^-|-$/g, '')
-    .slice(0, 64);
-}
-
-export async function sendNtfyNotification(opts: {
+﻿export interface NtfyPayload {
   topic: string;
   title: string;
   message: string;
   priority?: 'min' | 'low' | 'default' | 'high' | 'urgent';
   tags?: string[];
-}): Promise<boolean> {
-  const topic = sanitizeNtfyTopic(opts.topic);
-  if (!topic || typeof window === 'undefined') return false;
+  delay?: string;
+}
+
+export function sanitizeNtfyTopic(raw: string): string {
+  return raw
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '')
+    .slice(0, 64);
+}
+
+export async function sendNtfyNotification({
+  topic,
+  title,
+  message,
+  priority = 'high',
+  tags = ['books', 'bell'],
+  delay,
+}: NtfyPayload): Promise<boolean> {
+  const cleanTopic = sanitizeNtfyTopic(topic);
+  if (!cleanTopic) return false;
+
+  const headers: Record<string, string> = {
+    Title: title,
+    Priority: priority,
+    Tags: tags.join(','),
+  };
+  if (delay) {
+    headers.Delay = delay;
+  }
 
   try {
-    const headers: Record<string, string> = {
-      'Title': encodeURIComponent(opts.title).replace(/%20/g, ' '),
-      'Priority': opts.priority ?? 'default',
-    };
-    if (opts.tags && opts.tags.length > 0) {
-      headers['Tags'] = opts.tags.join(',');
-    }
-
-    const res = await fetch(`https://ntfy.sh/${encodeURIComponent(topic)}`, {
+    const res = await fetch(`https://ntfy.sh/${encodeURIComponent(cleanTopic)}`, {
       method: 'POST',
       headers,
-      body: opts.message,
+      body: message,
     });
     return res.ok;
   } catch {
