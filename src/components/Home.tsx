@@ -607,6 +607,7 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
                 >
                   🔔
                 </button>
+                <button type="button" className="btn-ghost !px-2.5 !py-1.5 text-xs text-amber-300" onClick={() => void sendTestNtfyAlert()} title={lang === 'ar' ? 'رسالة تجربة' : 'Test Alert'}>🧪</button>
                 <button className="btn-ghost !px-2.5 !py-1.5" onClick={() => setLang(lang === 'en' ? 'ar' : 'en')}>{lang === 'en' ? 'ع' : 'EN'}</button>
                 <button onClick={() => setPanel('settings')} aria-label={T('settings')}><Av src={profile.avatar} size={34} /></button>
               </div>
@@ -633,6 +634,7 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
                   >
                     📋 {lang === 'ar' ? 'نسخ كود القناة' : 'Copy Channel Code'}
                   </button>
+                  <button type="button" className="btn-gold shrink-0 !px-3 !py-1.5 text-xs" onClick={() => void sendTestNtfyAlert()}>🧪 {lang === 'ar' ? 'رسالة تجربة' : 'Test Alert'}</button>
                   <button type="button" className="btn-ghost !py-1.5 text-xs" onClick={() => setPanel('ntfy')}>
                     📱 QR
                   </button>
