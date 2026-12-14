@@ -24,6 +24,32 @@ type Data = {
 const INIT: Data = { log: {}, todos: [], goals: [], session: { goal: '', subject: '' }, daily: { date: '', todos: 0, quiz: false, claimed: [] } };
 type PT = { mode: 'pomodoro' | 'stopwatch'; running: boolean; base: number; since: number; pomMin?: number };
 type Panel = null | 'room' | 'ai' | 'shop' | 'settings' | 'quiz' | 'ntfy';
+const INFINITE_TASK_POOL: Array<{ ar: string; en: string }> = [
+  { ar: 'ذاكر فقرة واحدة بتركيز كامل لمدة 25 دقيقة', en: 'Study one topic with full focus for 25 minutes' },
+  { ar: 'حل 5 أسئلة تدريبية دون فتح أي مصدر', en: 'Solve 5 practice questions without checking notes' },
+  { ar: 'لخّص أهم 3 نقاط فهمتها في 4 أسطر', en: 'Summarize the top 3 key takeaways in 4 lines' },
+  { ar: 'راجع الأخطاء اللي وقعت فيها آخر مرة', en: 'Review mistakes from your previous practice session' },
+  { ar: 'اكتب تعريفات أو قوانين الدرس بخط يدك أو ملخص سريع', en: 'Write down key definitions or rules in your own words' },
+  { ar: 'اشرح فكرة صعبة بصوت عالٍ كأنك بتشرحها لزميلك', en: 'Explain a tough concept out loud as if teaching a peer' },
+  { ar: 'نظّم مكتبك أو شاشة المذاكرة وخلي قدامك المطلوب بس', en: 'Clear distractions and keep only active study materials open' },
+  { ar: 'خد بريك قصير 5 دقايق وارجع لجولة تركيز جديدة', en: 'Take a short 5-minute break then start a fresh focus round' },
+  { ar: 'حل سؤال تحدي واحد خارج النطاق المعتاد', en: 'Attempt one challenging question above your comfort level' },
+  { ar: 'حدّد هدف الجلسة الجاية في جملة واحدة واضحة', en: 'Define the next session goal in one clear sentence' },
+];
+
+function pickNextInfiniteTask(existingTitles: string[], lang: string, seed: number): string {
+  const normalizedExisting = new Set(existingTitles.map((t) => t.trim().toLowerCase()));
+  for (let i = 0; i < INFINITE_TASK_POOL.length; i++) {
+    const item = INFINITE_TASK_POOL[(seed + i) % INFINITE_TASK_POOL.length];
+    const title = lang === 'ar' ? item.ar : item.en;
+    if (!normalizedExisting.has(title.toLowerCase())) {
+      return title;
+    }
+  }
+  const fallbackItem = INFINITE_TASK_POOL[seed % INFINITE_TASK_POOL.length];
+  const baseTitle = lang === 'ar' ? fallbackItem.ar : fallbackItem.en;
+  return `${baseTitle} #${(seed % 90) + 2}`;
+}
 const TASK_COINS = 10;
 const TASK_XP = 15;
 const SHOP = [
