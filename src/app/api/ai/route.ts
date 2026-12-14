@@ -19,55 +19,151 @@ function isArabicText(t: string): boolean {
   return /[\u0600-\u06FF]/.test(t);
 }
 
-function getModel(): string {
-  return (process.env.GEMINI_MODEL || 'gemini-2.5-flash-lite').trim();
+function getGeminiModel(): string {
+  const m = (process.env.GEMINI_MODEL || 'gemini-2.5-flash-lite').trim();
+  return m || 'gemini-2.5-flash-lite';
 }
 
-const who = (c: Ctx, prompt: string) => {
+function getOpenAiModel(): string {
+  const m = (process.env.OPENAI_MODEL || 'gpt-4o-mini').trim();
+  return m || 'gpt-4o-mini';
+}
+
+const who = (c: Ctx, prompt: string, detailed = true) => {
   const useAr = c.lang === 'ar' || isArabicText(prompt);
   return (
     `Student: ${c.name || 'student'}, grade "${c.grade || '?'}", curriculum "${c.curriculum || '?'}". ` +
     `CRITICAL: Reply strictly in ${useAr ? 'Arabic' : 'English'}. ` +
-    `Be 100% factually accurate and thorough when explaining laws, formulas, theorems, or concepts (include statement/formula, variables/conditions, and a clear example when applicable).`
+    (detailed
+      ? 'Be 100% factually accurate, smart, and thorough: give the direct answer/law/formula first, explain key terms/conditions clearly, and include a concrete example when helpful.'
+      : 'Be accurate, natural, and concise.')
   );
 };
 
-async function gemini(
+async function callGeminiModel(
+  model: string,
   system: string,
   contents: unknown[],
   json: boolean,
-  maxOutputTokens = 750,
-): Promise<{ text: string | null; reason: string; model?: string; serverMs: number }> {
-  const start = Date.now();
+  maxOutputTokens: number,
+  timeoutMs: number,
+): Promise<{ text: string | null; reason: string; model: string }> {
   const key = process.env.GEMINI_API_KEY?.trim();
-  if (!key) return { text: null, reason: 'missing_key', serverMs: Date.now() - start };
+  if (!key) return { text: null, reason: 'missing_gemini_key', model };
 
-  const model = getModel();
   try {
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-      signal: AbortSignal.timeout(15000),
+      signal: AbortSignal.timeout(timeoutMs),
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: system }] },
         contents,
         generationConfig: {
-          temperature: 0.3,
+          temperature: 0.25,
           maxOutputTokens,
           ...(json ? { responseMimeType: 'application/json' } : {}),
         },
       }),
     });
     if (!r.ok) {
-      return { text: null, reason: `http_${r.status}`, serverMs: Date.now() - start };
+      return { text: null, reason: `gemini_http_${r.status}`, model };
     }
     const j = (await r.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
     const out = j.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || null;
-    if (!out) return { text: null, reason: 'empty_response', serverMs: Date.now() - start };
-    return { text: out, reason: 'ok', model, serverMs: Date.now() - start };
+    if (!out) return { text: null, reason: 'gemini_empty', model };
+    return { text: out, reason: 'ok', model };
   } catch (e) {
-    return { text: null, reason: `fetch_error:${e instanceof Error ? e.message : 'unknown'}`, serverMs: Date.now() - start };
+    return { text: null, reason: `gemini_err:${e instanceof Error ? e.message : 'unknown'}`, model };
   }
+}
+
+type ChatMsg = { role: string; text: string };
+
+async function callOpenAiFallback(
+  system: string,
+  msgs: ChatMsg[],
+  json: boolean,
+  maxTokens: number,
+  timeoutMs: number,
+): Promise<{ text: string | null; reason: string; model: string }> {
+  const key = process.env.OPENAI_API_KEY?.trim();
+  const model = getOpenAiModel();
+  if (!key) return { text: null, reason: 'missing_openai_key', model };
+
+  const openAiMsgs = [
+    { role: 'system', content: system },
+    ...msgs.map((m) => ({
+      role: m.role === 'ai' ? 'assistant' : 'user',
+      content: m.text,
+    })),
+  ];
+
+  try {
+    const r = await fetch('https://api.openai.com/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${key}`,
+      },
+      signal: AbortSignal.timeout(timeoutMs),
+      body: JSON.stringify({
+        model,
+        messages: openAiMsgs,
+        temperature: 0.25,
+        max_tokens: maxTokens,
+        ...(json ? { response_format: { type: 'json_object' } } : {}),
+      }),
+    });
+    if (!r.ok) {
+      return { text: null, reason: `openai_http_${r.status}`, model };
+    }
+    const j = (await r.json()) as { choices?: { message?: { content?: string } }[] };
+    const out = j.choices?.[0]?.message?.content?.trim() || null;
+    if (!out) return { text: null, reason: 'openai_empty', model };
+    return { text: out, reason: 'ok', model };
+  } catch (e) {
+    return { text: null, reason: `openai_err:${e instanceof Error ? e.message : 'unknown'}`, model };
+  }
+}
+
+async function generateSmart(opts: {
+  system: string;
+  contents: unknown[];
+  msgs: ChatMsg[];
+  json: boolean;
+  maxOutputTokens: number;
+  allowImage: boolean;
+}): Promise<{ text: string | null; source: 'gemini' | 'openai' | 'local'; model?: string; reason: string; serverMs: number }> {
+  const start = Date.now();
+  const primaryGemini = getGeminiModel();
+  const secondaryGemini = primaryGemini === 'gemini-2.5-flash-lite' ? 'gemini-2.5-flash' : 'gemini-2.5-flash-lite';
+
+  const g1 = await callGeminiModel(primaryGemini, opts.system, opts.contents, opts.json, opts.maxOutputTokens, 7500);
+  if (g1.text) {
+    return { text: g1.text, source: 'gemini', model: g1.model, reason: 'ok', serverMs: Date.now() - start };
+  }
+
+  const remainingAfterG1 = Math.max(2500, 14500 - (Date.now() - start));
+  if (process.env.OPENAI_API_KEY?.trim() && !opts.allowImage) {
+    const oa = await callOpenAiFallback(opts.system, opts.msgs, opts.json, opts.maxOutputTokens, Math.min(7000, remainingAfterG1));
+    if (oa.text) {
+      return { text: oa.text, source: 'openai', model: oa.model, reason: 'ok', serverMs: Date.now() - start };
+    }
+  }
+
+  const remainingAfterOa = Math.max(2000, 14800 - (Date.now() - start));
+  const g2 = await callGeminiModel(secondaryGemini, opts.system, opts.contents, opts.json, opts.maxOutputTokens, remainingAfterOa);
+  if (g2.text) {
+    return { text: g2.text, source: 'gemini', model: g2.model, reason: 'ok', serverMs: Date.now() - start };
+  }
+
+  return {
+    text: null,
+    source: 'local',
+    reason: `${g1.reason}|${g2.reason}`,
+    serverMs: Date.now() - start,
+  };
 }
 
 function parseQuiz(t: string): QItem[] | null {
@@ -101,31 +197,46 @@ export async function POST(req: Request) {
   const ar = c.lang === 'ar';
 
   if (b.mode === 'quiz') {
-    const sys = `Write 5 short mastery-check MCQs. ${who(c, c.goal || c.subject || '')} Return ONLY JSON array of 5 objects: {"q":string,"options":[4 strings],"answer":0-3,"why":short accurate reason}. No trivia.`;
-    const res = await gemini(
-      sys,
-      [{ role: 'user', parts: [{ text: `Subject: ${c.subject || 'general'}. Goal: ${c.goal || 'general review'}. Minutes: ${b.minutes ?? 25}.` }] }],
-      true,
-      900,
-    );
+    const topicText = `Subject: ${c.subject || 'general'}. Goal: ${c.goal || 'general review'}. Minutes: ${b.minutes ?? 25}.`;
+    const sys = `Write 5 short mastery-check MCQs. ${who(c, c.goal || c.subject || '', false)} Return ONLY JSON array of 5 objects: {"q":string,"options":[4 strings],"answer":0-3,"why":short accurate reason}. No trivia.`;
+    const res = await generateSmart({
+      system: sys,
+      contents: [{ role: 'user', parts: [{ text: topicText }] }],
+      msgs: [{ role: 'user', text: topicText }],
+      json: true,
+      maxOutputTokens: 900,
+      allowImage: false,
+    });
     const q = res.text ? parseQuiz(res.text) : null;
-    return NextResponse.json(q ? { quiz: q, source: 'gemini', model: res.model, serverMs: res.serverMs } : { quiz: localQuiz(c), source: 'local', reason: res.reason, serverMs: res.serverMs });
+    return NextResponse.json(
+      q
+        ? { quiz: q, source: res.source, model: res.model, serverMs: res.serverMs }
+        : { quiz: localQuiz(c), source: 'local', reason: res.reason, serverMs: res.serverMs },
+    );
   }
 
   if (b.mode === 'plan') {
     const hours = Number(b.plan?.hours) || 2;
     const target = b.plan?.target || c.goal || 'general revision';
-    const sys = `Study planner. ${who(c, target)} Give a clear Pomodoro study plan with short breaks and a 5-min recall check. Plain text, no tables.`;
-    const res = await gemini(
-      sys,
-      [{ role: 'user', parts: [{ text: `${hours}h for ${target}. Subjects: ${c.subject || 'any'}.` }] }],
-      false,
-      850,
-    );
-    if (res.text) return NextResponse.json({ text: res.text, source: 'gemini', model: res.model, serverMs: res.serverMs });
+    const planText = `${hours}h for ${target}. Subjects: ${c.subject || 'any'}.`;
+    const sys = `Study planner. ${who(c, target, true)} Give a clear Pomodoro study plan with short breaks and a 5-min recall check. Plain text, no tables.`;
+    const res = await generateSmart({
+      system: sys,
+      contents: [{ role: 'user', parts: [{ text: planText }] }],
+      msgs: [{ role: 'user', text: planText }],
+      json: false,
+      maxOutputTokens: 850,
+      allowImage: false,
+    });
+    if (res.text) return NextResponse.json({ text: res.text, source: res.source, model: res.model, serverMs: res.serverMs });
     const blocks = Math.max(1, Math.round((hours * 60) / 30));
     const lines = Array.from({ length: blocks }, (_, i) => `${i + 1}. 25 min focus on ${target} (part ${i + 1}) + 5 min break`);
-    return NextResponse.json({ text: `${ar ? 'خطة مذاكرة' : 'Study plan'} (${hours}h):\n${lines.join('\n')}\n\nFinish with a 5-minute recall: close your notes and write what you remember.`, source: 'local', reason: res.reason, serverMs: res.serverMs });
+    return NextResponse.json({
+      text: `${ar ? 'خطة مذاكرة' : 'Study plan'} (${hours}h):\n${lines.join('\n')}\n\nFinish with a 5-minute recall: close your notes and write what you remember.`,
+      source: 'local',
+      reason: res.reason,
+      serverMs: res.serverMs,
+    });
   }
 
   const msgs = (b.messages ?? []).slice(-5).map((m) => ({
@@ -134,12 +245,13 @@ export async function POST(req: Request) {
   }));
   const last = msgs[msgs.length - 1]?.text ?? '';
   const replyInArabic = ar || isArabicText(last);
+  const hasImage = Boolean(b.image);
 
   const sys =
-    `Study companion. ${who(c, last)} ` +
+    `Study companion. ${who(c, last, !b.socratic)} ` +
     (b.socratic
       ? 'SOCRATIC MODE: guide step by step with clear questions and hints without giving the final answer directly.'
-      : 'Provide a complete, detailed, and well-structured explanation covering all key details, rules/formulas, definitions/conditions, and a concrete example.');
+      : 'Provide a clear, smart, detailed explanation with key rules/formulas, conditions/definitions, and a concrete example.');
 
   const contents = msgs.map((m, i) => {
     const parts: unknown[] = [{ text: m.text }];
@@ -147,12 +259,24 @@ export async function POST(req: Request) {
     return { role: m.role === 'ai' ? 'model' : 'user', parts };
   });
 
-  const res = contents.length ? await gemini(sys, contents, false, 750) : { text: null, reason: 'no_messages', model: undefined, serverMs: 0 };
-  if (res.text) return NextResponse.json({ text: res.text, source: 'gemini', model: res.model, serverMs: res.serverMs });
+  const res = contents.length
+    ? await generateSmart({
+        system: sys,
+        contents,
+        msgs,
+        json: false,
+        maxOutputTokens: 800,
+        allowImage: hasImage,
+      })
+    : { text: null, source: 'local' as const, model: undefined, reason: 'no_messages', serverMs: 0 };
+
+  if (res.text) {
+    return NextResponse.json({ text: res.text, source: res.source, model: res.model, serverMs: res.serverMs });
+  }
 
   const fallbackText = replyInArabic
-    ? 'حصة الاستخدام الحالية للذكاء الاصطناعي ممتلئة مؤقتًا. تحقّق من مفتاح API والحصة في إعدادات Vercel ثم أعد المحاولة.'
-    : 'AI usage quota is temporarily reached. Check your API key and quota in Vercel settings, then try again.';
+    ? 'حصة الاستخدام الحالية للمزودات ممتلئة مؤقتًا أو الاتصال أخذ وقتًا أطول. تحقّق من مفاتيح API وحصصها في إعدادات Vercel ثم أعد المحاولة.'
+    : 'Provider quota is temporarily reached or the request took too long. Check your API keys and quotas in Vercel settings, then try again.';
 
   return NextResponse.json({ text: fallbackText, source: 'local', reason: res.reason, serverMs: res.serverMs });
 }
