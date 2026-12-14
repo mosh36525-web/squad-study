@@ -7,9 +7,31 @@ import { fileToDataUrl } from '@/lib/img';
 
 type M = { role: 'user' | 'ai'; text: string; img?: string; sec?: number };
 
+function formatCleanText(raw: string): string {
+  return raw
+    .replace(/\$\$/g, '')
+    .replace(/\$/g, '')
+    .replace(/\\pi/g, 'π')
+    .replace(/\\approx/g, '≈')
+    .replace(/\\times/g, '×')
+    .replace(/\\text\{([^}]*)\}/g, '$1')
+    .replace(/\^2/g, '²')
+    .replace(/\^3/g, '³')
+    .replace(/^#{1,6}\s*/gm, '')
+    .replace(/\*\*(.*?)\*\*/g, '$1')
+    .replace(/\*/g, '')
+    .trim();
+}
+
+const QUICK_PROMPTS = [
+  'اشرح قانون فيثاغورس مع مثال',
+  'اشرح قانون مساحة الدائرة مع مثال',
+  'اشرح قانون مندل الأول بالتفصيل',
+];
+
 export function AiPanel({ ctx }: { ctx: AiCtx }) {
   const [tab, setTab] = useState<'chat' | 'plan'>('chat');
-  const [msgs, setMsgs] = useState<M[]>([{ role: 'ai', text: `Hi ${ctx.name}! Ask me anything, or snap a photo of a problem and we will work through it together.` }]);
+  const [msgs, setMsgs] = useState<M[]>([{ role: 'ai', text: `أهلاً ${ctx.name}! اسألني أي قانون أو مسألة أو صوّر تمرينك وسنشرحه خطوة بخطوة.` }]);
   const [input, setInput] = useState('');
   const [img, setImg] = useState('');
   const [soc, setSoc] = useState(false);
@@ -41,12 +63,13 @@ export function AiPanel({ ctx }: { ctx: AiCtx }) {
     return () => window.clearInterval(id);
   }, [busy]);
 
-  async function send() {
-    if ((!input.trim() && !img) || busy) return;
-    const userMsg: M = { role: 'user', text: input.trim() || 'Help me with this image.', img };
+  async function sendWithText(customText?: string) {
+    const textToSend = (customText ?? input).trim();
+    if ((!textToSend && !img) || busy) return;
+    const userMsg: M = { role: 'user', text: textToSend || 'ساعدني في حل هذا السؤال من الصورة.', img };
     const next: M[] = [...msgs, userMsg];
     setMsgs(next);
-    setInput('');
+    if (!customText) setInput('');
     setImg('');
     setBusy(true);
 
@@ -61,7 +84,8 @@ export function AiPanel({ ctx }: { ctx: AiCtx }) {
     setBusy(false);
     setSrc(r.source ?? '');
     if (typeof r.elapsedSec === 'number') setLastSec(r.elapsedSec);
-    setMsgs((m) => [...m, { role: 'ai', text: r.text || 'No reply received.', sec: r.elapsedSec }]);
+    const cleanReply = formatCleanText(r.text || 'لم يصل رد واضح، جرّب إعادة السؤال.');
+    setMsgs((m) => [...m, { role: 'ai', text: cleanReply, sec: r.elapsedSec }]);
   }
 
   async function makePlan() {
@@ -70,13 +94,13 @@ export function AiPanel({ ctx }: { ctx: AiCtx }) {
     const r = await callAi({ mode: 'plan', ctx, plan: { hours, target } });
     setBusy(false);
     setSrc(r.source ?? '');
-    setPlan(r.text ?? '');
+    setPlan(formatCleanText(r.text ?? ''));
     if (typeof r.elapsedSec === 'number') setPlanSec(r.elapsedSec);
   }
 
   return (
     <div className="flex h-full min-h-[60vh] flex-col">
-      <div className="mb-3 flex flex-wrap items-center gap-2">
+      <div className="mb-2.5 flex flex-wrap items-center gap-2">
         <button className={tab === 'chat' ? 'btn-violet' : 'btn-ghost'} onClick={() => setTab('chat')}>💬 Chat</button>
         <button className={tab === 'plan' ? 'btn-violet' : 'btn-ghost'} onClick={() => setTab('plan')}>🗓️ Planner</button>
         <div className="ms-auto flex items-center gap-1.5">
@@ -97,14 +121,35 @@ export function AiPanel({ ctx }: { ctx: AiCtx }) {
 
       {tab === 'chat' ? (
         <>
-          <div className="glass flex-1 space-y-2 overflow-y-auto rounded-2xl p-3 text-sm">
+          <div className="mb-2 flex flex-wrap gap-1.5">
+            {QUICK_PROMPTS.map((qp) => (
+              <button
+                key={qp}
+                type="button"
+                disabled={busy}
+                onClick={() => void sendWithText(qp)}
+                className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] text-slate-200 transition hover:border-cyan-400/40 hover:bg-cyan-500/10 disabled:opacity-50"
+              >
+                {qp}
+              </button>
+            ))}
+          </div>
+
+          <div className="glass flex-1 space-y-3 overflow-y-auto rounded-2xl p-3.5 text-sm leading-relaxed">
             {msgs.map((m, i) => (
-              <div key={i} className={`max-w-[88%] whitespace-pre-wrap rounded-2xl px-3 py-2 ${m.role === 'user' ? 'ms-auto bg-cyan-500/20' : 'bg-white/5'}`}>
+              <div
+                key={i}
+                className={`max-w-[92%] whitespace-pre-wrap rounded-2xl border px-3.5 py-2.5 ${
+                  m.role === 'user'
+                    ? 'ms-auto border-cyan-400/25 bg-cyan-500/15 text-slate-100'
+                    : 'border-white/10 bg-slate-900/70 text-slate-100 shadow-sm'
+                }`}
+              >
                 {m.img && <img src={m.img} alt="" className="mb-2 max-h-40 rounded-lg" />}
-                <div>{m.text}</div>
+                <div className="leading-7">{m.text}</div>
                 {m.role === 'ai' && typeof m.sec === 'number' && (
-                  <div className="mt-1.5 flex justify-end">
-                    <span className="inline-flex items-center gap-1 rounded-md bg-white/5 px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-slate-300">
+                  <div className="mt-2 flex justify-end border-t border-white/5 pt-1.5">
+                    <span className="inline-flex items-center gap-1 rounded-md bg-white/5 px-2 py-0.5 font-mono text-[11px] tabular-nums text-slate-300">
                       ⏱️ {m.sec.toFixed(2)}s
                     </span>
                   </div>
@@ -112,9 +157,9 @@ export function AiPanel({ ctx }: { ctx: AiCtx }) {
               </div>
             ))}
             {busy && (
-              <div className="inline-flex items-center gap-2 rounded-2xl bg-white/5 px-3 py-2 text-xs text-slate-300">
+              <div className="inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-slate-900/70 px-3.5 py-2 text-xs text-slate-300">
                 <span className="h-2 w-2 animate-ping rounded-full bg-violet-400" />
-                <span>Thinking…</span>
+                <span>جاري تحضير الشرح…</span>
                 <span className="rounded bg-violet-500/20 px-1.5 py-0.5 font-mono tabular-nums text-violet-200">
                   {liveSec.toFixed(1)}s
                 </span>
@@ -125,14 +170,14 @@ export function AiPanel({ ctx }: { ctx: AiCtx }) {
 
           <label className="mt-2 flex items-center gap-2 text-xs text-slate-300">
             <input type="checkbox" checked={soc} onChange={(e) => setSoc(e.target.checked)} />
-            Socratic mode: guide me with questions instead of giving answers
+            الوضع السقراطي: وجّهني بأسئلة وتلميحات بدل إعطاء الحل مباشرة
           </label>
 
           <div className="mt-2 flex gap-2">
             <button className="btn-ghost" onClick={() => file.current?.click()}>{img ? '🖼️✓' : '🖼️'}</button>
             <input ref={file} hidden type="file" accept="image/*" onChange={async (e) => { const f = e.target.files?.[0]; if (f) setImg(await fileToDataUrl(f, 1024)); }} />
-            <input className="input" value={input} placeholder="Ask a question…" onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void send(); }} />
-            <button className="btn-violet" disabled={busy} onClick={() => void send()}>Send</button>
+            <input className="input" value={input} placeholder="اكتب سؤالك أو القانون…" onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void sendWithText(); }} />
+            <button className="btn-violet" disabled={busy} onClick={() => void sendWithText()}>Send</button>
           </div>
         </>
       ) : (
@@ -151,7 +196,7 @@ export function AiPanel({ ctx }: { ctx: AiCtx }) {
               </span>
             )}
           </div>
-          {plan && <div className="glass whitespace-pre-wrap rounded-2xl p-3 text-sm">{plan}</div>}
+          {plan && <div className="glass whitespace-pre-wrap rounded-2xl p-3.5 text-sm leading-7">{plan}</div>}
         </div>
       )}
     </div>
