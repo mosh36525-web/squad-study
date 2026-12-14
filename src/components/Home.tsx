@@ -715,14 +715,12 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
                   <li key={t.id} className="flex items-center gap-2 text-sm">
                     <input type="checkbox" checked={t.done} onChange={() => toggleTodo(t.id)} />
                     <span className={t.done ? 'text-slate-500 line-through' : ''}>{t.text}</span>
-                    <button className="ms-auto text-slate-500 hover:text-rose-300" onClick={() => setData((d) => ({ ...d, 
-
+                    <button className="ms-auto text-slate-500 hover:text-rose-300" onClick={() => setData((d) => ({ ...d, todos: d.todos.filter((x) => x.id !== t.id) }))}>✕</button>
                   </li>
                 ))}
                 {data.todos.length === 0 && <li className="text-sm text-slate-500">Nothing here yet. Add your first task.</li>}
               </ul>
-              <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (todoIn.trim()) { setData((d) => ({ ...d, 
-, { id: uid(), text: todoIn.trim(), done: false }] })); setTodoIn(''); } }}>
+              <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (todoIn.trim()) { setData((d) => ({ ...d, todos: [...d.todos, { id: uid(), text: todoIn.trim(), done: false }] })); setTodoIn(''); } }}>
                 <input className="input" value={todoIn} onChange={(e) => setTodoIn(e.target.value)} placeholder="Task…" /><button className="btn-ghost">{T('add')}</button>
               </form>
             </Card>
