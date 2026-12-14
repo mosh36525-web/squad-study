@@ -23,9 +23,15 @@ type Data = {
 const INIT: Data = { log: {}, todos: [], goals: [], session: { goal: '', subject: '' }, daily: { date: '', todos: 0, quiz: false, claimed: [] } };
 type PT = { mode: 'pomodoro' | 'stopwatch'; running: boolean; base: number; since: number; pomMin?: number };
 type Panel = null | 'room' | 'ai' | 'shop' | 'settings' | 'quiz';
+const TASK_COINS = 10;
+const TASK_XP = 15;
 const SHOP = [
-  { id: '🔥', name: 'Streak flame', price: 50 }, { id: '🦉', name: 'Night owl', price: 80 },
-  { id: '🚀', name: 'Rocket', price: 120 }, { id: '👑', name: 'Crown', price: 200 }, { id: '🧠', name: 'Big brain', price: 300 },
+  { id: '🔥', name: 'Streak flame', arName: 'لهب الحماس', price: 50 },
+  { id: '🦉', name: 'Night owl', arName: 'بومة الليل', price: 80 },
+  { id: '🛡️', name: 'Streak shield', arName: 'درع الحماية', price: 90 },
+  { id: '🚀', name: 'Rocket', arName: 'صاروخ الإنجاز', price: 120 },
+  { id: '👑', name: 'Crown', arName: 'تاج التفوق', price: 200 },
+  { id: '🧠', name: 'Big brain', arName: 'عقل خارق', price: 300 },
 ];
 const QUICK_AVATARS = ['emoji:🎓', 'emoji:🚀', 'emoji:🧠', 'emoji:⚡', 'emoji:🦉'];
 
@@ -225,11 +231,27 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
     setProfile((p) => ({ ...p, xp: p.xp + q.xp, coins: p.coins + q.coins }));
     notify(`Quest complete! +${q.xp} XP · +${q.coins} 🪙`);
   };
-  const toggleTodo = (id: string) => setData((d) => {
-    const t = d.todos.find((x) => x.id === id);
-    const gain = t && !t.done ? 1 : 0;
-    return { ...d, todos: d.todos.map((x) => (x.id === id ? { ...x, done: !x.done } : x)), daily: { ...(d.daily.date === today() ? d.daily : daily), todos: (d.daily.date === today() ? d.daily.todos : 0) + gain } };
-  });
+  const toggleTodo = (id: string) => {
+    const target = data.todos.find((x) => x.id === id);
+    if (!target) return;
+    const completing = !target.done;
+    setData((d) => ({
+      ...d,
+      todos: d.todos.map((x) => (x.id === id ? { ...x, done: !x.done } : x)),
+      daily: {
+        ...(d.daily.date === today() ? d.daily : daily),
+        todos: Math.max(0, (d.daily.date === today() ? d.daily.todos : 0) + (completing ? 1 : -1)),
+      },
+    }));
+    setProfile((p) => ({
+      ...p,
+      coins: Math.max(0, p.coins + (completing ? TASK_COINS : -TASK_COINS)),
+      xp: Math.max(0, p.xp + (completing ? TASK_XP : -TASK_XP)),
+    }));
+    if (completing) {
+      notify(lang === 'ar' ? `أحسنت! +${TASK_COINS} 🪙 · +${TASK_XP} XP` : `Task done! +${TASK_COINS} 🪙 · +${TASK_XP} XP`);
+    }
+  };
 
   async function doCreateSquad() {
     if (!sqName.trim()) return;
@@ -350,7 +372,7 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
               </div>
             </div>
             <div className="mb-3 rounded-2xl bg-white/5 p-3">
-              <div className="flex justify-between text-xs"><span className="text-emerald-300">{T('level')} {level}</span><span className="text-amber-300">{profile.xp} XP</span></div>
+              <div className="flex justify-between text-xs"><span className="text-emerald-300">{T('level')} {level}</span><span className="text-amber-300">{profile.xp} XP · 🪙 {profile.coins}</span></div>
               <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-gradient-to-r from-emerald-400 via-cyan-400 to-violet-500 transition-all" style={{ width: `${Math.round(pctXp * 100)}%` }} /></div>
             </div>
             {NAV.map((n) => (
@@ -374,6 +396,7 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
               <span className="hidden font-bold tracking-tight sm:inline">Squad Study</span>
               <div className="ms-auto flex items-center gap-1.5 sm:gap-2">
                 <span className="chip text-amber-300">🔥 {streak}<span className="hidden sm:inline">&nbsp;{T('streak')}</span></span>
+                <span className="chip text-amber-200">🪙 {profile.coins}</span>
                 <span className="chip text-emerald-300">⚡ {profile.xp} XP</span>
                 <button className="btn-ghost !px-2.5 !py-1.5" onClick={() => setLang(lang === 'en' ? 'ar' : 'en')}>{lang === 'en' ? 'ع' : 'EN'}</button>
                 <button onClick={() => setPanel('settings')} aria-label={T('settings')}><Av src={profile.avatar} size={34} /></button>
@@ -389,7 +412,7 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
               <div className="order-2 lg:order-1 lg:col-span-7 lg:row-span-2">{timerCard}</div>
               <div className="order-1 lg:order-2 lg:col-span-5">{liveCard}</div>
               <div className="order-3 grid gap-4 sm:grid-cols-2 lg:col-span-5 lg:grid-cols-1 xl:grid-cols-2">
-                <Card title="مهام سريعة" icon="✅" className="h-full" right={<span className="chip">Quick tasks</span>}>
+                <Card title="مهام سريعة" icon="✅" className="h-full" right={<span className="chip">+{TASK_COINS} 🪙</span>}>
               <ul className="mb-2 space-y-1.5">
                 {data.todos.map((t) => (
                   <li key={t.id} className="flex items-center gap-2 text-sm">
@@ -518,11 +541,30 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
           <div className="grid gap-3 sm:grid-cols-2">
             {SHOP.map((i) => {
               const owned = profile.owned.includes(i.id);
+              const label = lang === 'ar' ? i.arName : i.name;
               return (
                 <div key={i.id} className="glass flex items-center gap-3 rounded-2xl p-3">
-                  <span className="text-3xl">{i.id}</span><div className="flex-1"><p className="text-sm font-medium">{i.name}</p><p className="text-xs text-amber-300">🪙 {i.price}</p></div>
-                  {owned ? <button className={profile.badge === i.id ? 'btn-jade' : 'btn-ghost'} onClick={() => setProfile((p) => ({ ...p, badge: p.badge === i.id ? '' : i.id }))}>{profile.badge === i.id ? 'Equipped' : 'Equip'}</button>
-                    : <button className="btn-gold" disabled={profile.coins < i.price} onClick={() => { setProfile((p) => ({ ...p, coins: p.coins - i.price, owned: [...p.owned, i.id], badge: i.id })); notify(`${i.name} unlocked!`); }}>Buy</button>}
+                  <span className="text-3xl">{i.id}</span>
+                  <div className="flex-1">
+                    <p className="text-sm font-medium">{label}</p>
+                    <p className="text-xs text-amber-300">🪙 {i.price}</p>
+                  </div>
+                  {owned ? (
+                    <button className={profile.badge === i.id ? 'btn-jade' : 'btn-ghost'} onClick={() => setProfile((p) => ({ ...p, badge: p.badge === i.id ? '' : i.id }))}>
+                      {profile.badge === i.id ? (lang === 'ar' ? 'مفعّل' : 'Equipped') : (lang === 'ar' ? 'تفعيل' : 'Equip')}
+                    </button>
+                  ) : (
+                    <button
+                      className="btn-gold"
+                      disabled={profile.coins < i.price}
+                      onClick={() => {
+                        setProfile((p) => ({ ...p, coins: p.coins - i.price, owned: [...p.owned, i.id], badge: i.id }));
+                        notify(lang === 'ar' ? `تم فتح ${label}!` : `${label} unlocked!`);
+                      }}
+                    >
+                      {lang === 'ar' ? 'شراء' : 'Buy'}
+                    </button>
+                  )}
                 </div>
               );
             })}
