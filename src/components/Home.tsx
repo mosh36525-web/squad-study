@@ -23,7 +23,7 @@ type Data = {
 };
 const INIT: Data = { log: {}, todos: [], goals: [], session: { goal: '', subject: '' }, daily: { date: '', todos: 0, quiz: false, claimed: [] } };
 type PT = { mode: 'pomodoro' | 'stopwatch'; running: boolean; base: number; since: number; pomMin?: number };
-type Panel = null | 'room' | 'ai' | 'shop' | 'settings' | 'quiz';
+type Panel = null | 'room' | 'ai' | 'shop' | 'settings' | 'quiz' | 'ntfy';
 const TASK_COINS = 10;
 const TASK_XP = 15;
 const SHOP = [
@@ -82,6 +82,7 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
   const [data, setData] = useLocal<Data>('squad.data.' + profile.code, INIT);
   const [ntfyTopic, setNtfyTopic] = useLocal<string>('squad.ntfy.topic.' + profile.code, autoTopic);
   const [ntfyRegistered, setNtfyRegistered] = useLocal<boolean>('squad.ntfy.registered.' + profile.code, false);
+  const [ntfySubscribedOnce, setNtfySubscribedOnce] = useLocal<boolean>('squad.ntfy.subscribed.' + profile.code, false);
   const [ntfyInput, setNtfyInput] = useState(ntfyTopic || autoTopic);
   const [reminderNote, setReminderNote] = useState('');
   const [reminderDelayMin, setReminderDelayMin] = useState(10);
@@ -106,6 +107,7 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
   const [sqCode, setSqCode] = useState('');
   const doneRoom = useRef(0);
   const breakEndedAlerted = useRef(0);
+  const autoProvisionRan = useRef(false);
   const avatarInputRef = useRef<HTMLInputElement>(null);
   const reminderTimeoutRef = useRef<number | null>(null);
   const dataRef = useRef(data);
@@ -125,12 +127,49 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
   const ctx: AiCtx = { name: profile.name, age: profile.age, grade: profile.grade, curriculum: profile.curriculum, subject: data.session.subject, goal: data.session.goal, lang };
 
   const activePrivateTopic = sanitizeNtfyTopic(ntfyTopic) || autoTopic;
+  const ntfyWebUrl = `https://ntfy.sh/${encodeURIComponent(activePrivateTopic)}`;
+  const ntfyAppUrl = `ntfy://ntfy.sh/${encodeURIComponent(activePrivateTopic)}`;
+  const ntfyQrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(ntfyWebUrl)}`;
 
   const pushToPrivateChannel = useCallback(async (title: string, message: string, priority: 'default' | 'high' | 'urgent' = 'high', tags: string[] = ['bell']) => {
     const targetTopic = sanitizeNtfyTopic(ntfyTopic) || autoTopic;
     if (!targetTopic) return false;
     return sendNtfyNotification({ topic: targetTopic, title, message, priority, tags });
   }, [ntfyTopic, autoTopic]);
+
+  // Auto-provision private ntfy channel on first visit without manual setup
+  useEffect(() => {
+    if (autoProvisionRan.current) return;
+    autoProvisionRan.current = true;
+    if (!ntfyTopic) setNtfyTopic(autoTopic);
+    if (!ntfyRegistered) {
+      setNtfyRegistered(true);
+      void sendNtfyNotification({
+        topic: activePrivateTopic,
+        title: lang === 'ar' ? 'Squad Study · قناتك الخاصة مفعّلة' : 'Squad Study · Private Channel Active',
+        message:
+          lang === 'ar'
+            ? `أهلاً ${profile.name}! قناتك الخاصة (${activePrivateTopic}) جاهزة لاستقبال تنبيهات البريك والعودة للمذاكرة.`
+            : `Welcome ${profile.name}! Your private channel (${activePrivateTopic}) is ready for break and study alerts.`,
+        priority: 'high',
+        tags: ['books', 'bell'],
+      });
+    }
+  }, [activePrivateTopic, autoTopic, lang, ntfyRegistered, ntfyTopic, profile.name, setNtfyRegistered, setNtfyTopic]);
+
+  function openOneTapNtfy(openApp = false) {
+    setNtfySubscribedOnce(true);
+    window.open(openApp ? ntfyAppUrl : ntfyWebUrl, '_blank', 'noopener,noreferrer');
+    void pushToPrivateChannel(
+      lang === 'ar' ? 'تم ربط جهازك بنجاح ✅' : 'Device Linked Successfully ✅',
+      lang === 'ar'
+        ? `ممتاز يا ${profile.name}! من الآن ستصلك تنبيهات أخذ البريك وانتهاء البريك تلقائيًا.`
+        : `Awesome ${profile.name}! You will now automatically get break start and break-over alerts.`,
+      'high',
+      ['white_check_mark', 'bell'],
+    );
+    notify(lang === 'ar' ? 'تم فتح قناتك في ntfy وإرسال إشعار تجريبي!' : 'Opened your ntfy channel & sent test alert!');
+  }
 
   async function saveAndRegisterNtfyChannel() {
     const clean = sanitizeNtfyTopic(ntfyInput) || autoTopic;
@@ -388,6 +427,7 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
     { icon: '🏠', label: T('home'), act: () => { setPanel(null); window.scrollTo({ top: 0, behavior: 'smooth' }); setMenu(false); } },
     { icon: '🎓', label: T('room'), act: () => { setPanel('room'); setMenu(false); } },
     { icon: '✨', label: T('ai'), act: () => { setPanel('ai'); setMenu(false); } },
+    { icon: '🔔', label: lang === 'ar' ? 'تنبيهات ntfy' : 'ntfy Alerts', act: () => { setPanel('ntfy'); setMenu(false); } },
     { icon: '🤝', label: T('squad'), act: () => scroll('squad') },
     { icon: '🎯', label: T('quests'), act: () => scroll('quests') },
     { icon: '📈', label: T('stats'), act: () => scroll('stats') },
@@ -530,11 +570,38 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
                 <span className="chip text-amber-300">🔥 {streak}<span className="hidden sm:inline">&nbsp;{T('streak')}</span></span>
                 <span className="chip text-amber-200">🪙 {profile.coins}</span>
                 <span className="chip text-emerald-300">⚡ {profile.xp} XP</span>
+                <button
+                  className={`btn-ghost !px-2.5 !py-1.5 text-xs ${ntfySubscribedOnce ? 'text-emerald-300' : 'text-cyan-300'}`}
+                  onClick={() => setPanel('ntfy')}
+                  title="ntfy"
+                >
+                  🔔
+                </button>
                 <button className="btn-ghost !px-2.5 !py-1.5" onClick={() => setLang(lang === 'en' ? 'ar' : 'en')}>{lang === 'en' ? 'ع' : 'EN'}</button>
                 <button onClick={() => setPanel('settings')} aria-label={T('settings')}><Av src={profile.avatar} size={34} /></button>
               </div>
             </header>
             {!online && <p className="rounded-xl border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-sm text-amber-200">📴 {T('offline')}</p>}
+
+            {!ntfySubscribedOnce && (
+              <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-cyan-400/30 bg-gradient-to-r from-cyan-500/15 via-violet-500/10 to-transparent px-4 py-3">
+                <span className="text-xl">🔔</span>
+                <p className="min-w-0 flex-1 text-sm text-slate-100">
+                  {lang === 'ar'
+                    ? 'فعّل إشعارات البريك والمذاكرة على موبايلك مرة واحدة بنقرة واحدة!'
+                    : 'Connect your private ntfy break & study alerts once in one tap!'}
+                </p>
+                <div className="flex items-center gap-2">
+                  <button type="button" className="btn-jade !py-1.5 text-xs" onClick={() => openOneTapNtfy(false)}>
+                    ⚡ {lang === 'ar' ? 'ربط الآن (نقرة واحدة)' : 'One-Tap Connect'}
+                  </button>
+                  <button type="button" className="btn-ghost !py-1.5 text-xs" onClick={() => setPanel('ntfy')}>
+                    📱 QR
+                  </button>
+                </div>
+              </div>
+            )}
+
             <div className="flex items-center gap-3 rounded-2xl border border-emerald-400/20 bg-gradient-to-r from-emerald-400/10 via-teal-400/5 to-transparent px-4 py-3">
               <span className="relative flex h-2.5 w-2.5"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" /><span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-400" /></span>
               <p className="min-w-0 flex-1 truncate text-sm">{peers.length + 1} in the room · {room.timer ? (room.timer.kind === 'focus' ? 'focus session running' : 'on a break') : 'no session running'}</p>
@@ -656,6 +723,43 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
         )}
       </main>
 
+      {panel === 'ntfy' && (
+        <Sheet title={lang === 'ar' ? '🔔 ربط تنبيهات ntfy (مرة واحدة)' : '🔔 One-Tap ntfy Setup'} onClose={() => setPanel(null)}>
+          <div className="space-y-4">
+            <div className="flex flex-col items-center gap-3 rounded-2xl border border-cyan-400/20 bg-white/5 p-4 text-center">
+              <img src={ntfyQrUrl} alt="ntfy QR" className="h-40 w-40 rounded-xl bg-white p-2" />
+              <p className="text-xs text-slate-300">
+                {lang === 'ar'
+                  ? 'امسح الكود بكاميرا الموبايل أو اضغط الزر بالأسفل للاشتراك مرة واحدة في قناتك الخاصة:'
+                  : 'Scan with your phone camera or tap below once to subscribe to your private channel:'}
+              </p>
+              <code className="rounded-lg bg-black/40 px-3 py-1 font-mono text-xs text-emerald-300">{activePrivateTopic}</code>
+              <div className="flex flex-wrap justify-center gap-2">
+                <button type="button" className="btn-jade text-xs" onClick={() => openOneTapNtfy(false)}>
+                  🌐 {lang === 'ar' ? 'فتح في المتصفح (نقرة واحدة)' : 'Open in Browser (1-Tap)'}
+                </button>
+                <button type="button" className="btn-gold text-xs" onClick={() => openOneTapNtfy(true)}>
+                  📲 {lang === 'ar' ? 'فتح في تطبيق ntfy' : 'Open in ntfy App'}
+                </button>
+              </div>
+            </div>
+            <div className="flex justify-end">
+              <button
+                type="button"
+                className="btn-ghost text-xs"
+                onClick={() => {
+                  setNtfySubscribedOnce(true);
+                  setPanel(null);
+                  notify(lang === 'ar' ? 'تم حفظ الاشتراك!' : 'Subscription saved!');
+                }}
+              >
+                ✓ {lang === 'ar' ? 'تم الاشتراك' : 'Done'}
+              </button>
+            </div>
+          </div>
+        </Sheet>
+      )}
+
       {panel === 'room' && <Sheet title={`🎓 ${T('room')}`} onClose={() => setPanel(null)}><RoomPanel room={room} me={profile} notify={notify} /></Sheet>}
       {panel === 'ai' && <Sheet title={`✨ ${T('ai')}`} side onClose={() => setPanel(null)}><AiPanel ctx={ctx} /></Sheet>}
       {panel === 'quiz' && (
@@ -739,9 +843,14 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
             </div>
 
             <div className="space-y-2 rounded-2xl border border-cyan-400/20 bg-cyan-500/5 p-3">
-              <p className="text-xs font-semibold text-cyan-200">
-                🔔 {lang === 'ar' ? 'قناة ntfy الخاصة بك' : 'Your Private ntfy Channel'}: <span className="font-mono text-emerald-300">{activePrivateTopic}</span>
-              </p>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs font-semibold text-cyan-200">
+                  🔔 {lang === 'ar' ? 'قناة ntfy الخاصة بك' : 'Your Private ntfy Channel'}: <span className="font-mono text-emerald-300">{activePrivateTopic}</span>
+                </p>
+                <button type="button" className="btn-jade !py-1 text-xs" onClick={() => openOneTapNtfy(false)}>
+                  ⚡ {lang === 'ar' ? 'فتح والاشتراك بنقرة' : '1-Tap Subscribe'}
+                </button>
+              </div>
               <div className="flex gap-2">
                 <input
                   className="input"
@@ -749,8 +858,8 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
                   onChange={(e) => setNtfyInput(e.target.value)}
                   placeholder={autoTopic}
                 />
-                <button type="button" className="btn-jade shrink-0 text-xs" onClick={() => void saveAndRegisterNtfyChannel()}>
-                  {ntfyRegistered && ntfyTopic ? (lang === 'ar' ? 'تحديث' : 'Update') : (lang === 'ar' ? 'تفعيل القناة' : 'Activate')}
+                <button type="button" className="btn-ghost shrink-0 text-xs" onClick={() => void saveAndRegisterNtfyChannel()}>
+                  {lang === 'ar' ? 'حفظ' : 'Save'}
                 </button>
               </div>
               <div className="flex flex-wrap gap-2">
