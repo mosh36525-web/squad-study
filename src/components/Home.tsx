@@ -358,7 +358,7 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
   const pv = computeCurrentSeconds(pt, now);
   const resetPt = (mode: PT['mode'], min = pomMin) => setPt({ mode, running: false, base: mode === 'pomodoro' ? min * 60 : 0, since: 0, pomMin: min });
   useEffect(() => {
-    if (pt.running && pt.mode === 'pomodoro' && pv <= 0) { finish(pomMin); resetPt('pomodoro'); }
+    if (pt.running && pt.mode === 'pomodoro' && pv <= 0) { finish(pomMin); setPt((prev) => ({ ...prev, running: false, base: 0, since: 0 })); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [now]);
   // room timer values
@@ -486,6 +486,32 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
             {[15, 25, 50].map((m) => (
               <button key={m} className={pomMin === m ? 'btn-jade' : 'btn-ghost'} onClick={() => { setPomMin(m); if (tab === 'pomodoro') resetPt('pomodoro', m); }}>{m}m</button>
             ))}
+            <input
+              type="number"
+              min={1}
+              max={240}
+              value={pomMin}
+              onChange={(e) => {
+                const v = Math.max(1, Math.min(240, Number(e.target.value) || 1));
+                setPomMin(v);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && tab === 'pomodoro') {
+                  resetPt('pomodoro', pomMin);
+                }
+              }}
+              aria-label="Custom minutes"
+              className="w-16 rounded-lg border border-white/15 bg-black/40 px-2 py-1 text-center font-mono text-xs text-white"
+            />
+            <button
+              type="button"
+              className="btn-ghost !px-2.5 !py-1 text-xs text-emerald-300"
+              onClick={() => {
+                if (tab === 'pomodoro') resetPt('pomodoro', pomMin);
+              }}
+            >
+              {lang === 'ar' ? 'تطبيق' : 'Set'}
+            </button>
           </div>
         )}
         <div className="flex flex-wrap justify-center gap-2">
