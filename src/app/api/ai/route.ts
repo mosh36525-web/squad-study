@@ -59,12 +59,11 @@ async function gemini(
       }),
     });
     if (!r.ok) {
-      const errText = await r.text().catch(() => '');
-      return { text: null, reason: `http_${r.status}_${model}:${errText.slice(0, 140)}`, serverMs: Date.now() - start };
+      return { text: null, reason: `http_${r.status}`, serverMs: Date.now() - start };
     }
     const j = (await r.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
     const out = j.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || null;
-    if (!out) return { text: null, reason: `empty_response_${model}`, serverMs: Date.now() - start };
+    if (!out) return { text: null, reason: 'empty_response', serverMs: Date.now() - start };
     return { text: out, reason: 'ok', model, serverMs: Date.now() - start };
   } catch (e) {
     return { text: null, reason: `fetch_error:${e instanceof Error ? e.message : 'unknown'}`, serverMs: Date.now() - start };
@@ -152,8 +151,8 @@ export async function POST(req: Request) {
   if (res.text) return NextResponse.json({ text: res.text, source: 'gemini', model: res.model, serverMs: res.serverMs });
 
   const fallbackText = replyInArabic
-    ? `تعذّر إكمال الرد الآن (${res.reason}). أعد المحاولة أو اكتب سؤالك بوضوح.`
-    : `Could not complete the response right now (${res.reason}). Please retry or clarify your question.`;
+    ? 'حصة الاستخدام الحالية للذكاء الاصطناعي ممتلئة مؤقتًا. تحقّق من مفتاح API والحصة في إعدادات Vercel ثم أعد المحاولة.'
+    : 'AI usage quota is temporarily reached. Check your API key and quota in Vercel settings, then try again.';
 
   return NextResponse.json({ text: fallbackText, source: 'local', reason: res.reason, serverMs: res.serverMs });
 }
