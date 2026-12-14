@@ -111,7 +111,7 @@ const TASK_XP = 15;
 
 function defaultPrivateTopic(code?: string): string {
   const clean = (code || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
-  return clean ? squad-study- : 'squad-study-default';
+  return clean ? `squad-study-${clean}` : 'squad-study-default';
 }
 
 export default function Home({ profile, setProfile, lang, setLang, onSignOut }: {
