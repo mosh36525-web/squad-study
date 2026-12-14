@@ -121,6 +121,17 @@ function defaultPrivateTopic(code?: string): string {
   return clean ? `squad-study-${clean}` : 'squad-study-default';
 }
 
+const SHOP: Array<{ id: string; name: string; arName: string; price: number }> = [
+  { id: "🦉", name: "Night Owl", arName: "بومة الليل", price: 50 },
+  { id: "⚡", name: "Speedster", arName: "البرق", price: 80 },
+  { id: "👑", name: "Scholar Crown", arName: "تاج المتفوقين", price: 150 },
+  { id: "🚀", name: "Rocket Focus", arName: "صاروخ التركيز", price: 120 },
+  { id: "💎", name: "Diamond Mind", arName: "عقل الألماس", price: 200 },
+  { id: "🔥", name: "Streak Flame", arName: "شعلة الاستمرار", price: 100 },
+];
+
+const QUICK_AVATARS = ["🎓", "🧑‍💻", "🦉", "⚡", "🌟", "📚", "🎯", "🔥"];
+
 export default function Home({ profile, setProfile, lang, setLang, onSignOut }: {
   profile: Profile; setProfile: (f: (p: Profile) => Profile) => void; lang: Lang; setLang: (l: Lang) => void; onSignOut: () => void;
 }) {
