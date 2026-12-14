@@ -157,9 +157,18 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
     }
   }, [activePrivateTopic, autoTopic, lang, ntfyRegistered, ntfyTopic, profile.name, setNtfyRegistered, setNtfyTopic]);
 
-  function openOneTapNtfy(openApp = false) {
+  function openOneTapNtfy(openApp = true) {
     setNtfySubscribedOnce(true);
-    window.open(openApp ? ntfyAppUrl : ntfyWebUrl, '_blank', 'noopener,noreferrer');
+    if (openApp) {
+      window.location.href = ntfyAppUrl;
+      window.setTimeout(() => {
+        if (document.visibilityState === 'visible') {
+          window.open(ntfyWebUrl, '_blank', 'noopener,noreferrer');
+        }
+      }, 1400);
+    } else {
+      window.open(ntfyWebUrl, '_blank', 'noopener,noreferrer');
+    }
     void pushToPrivateChannel(
       lang === 'ar' ? 'تم ربط جهازك بنجاح ✅' : 'Device Linked Successfully ✅',
       lang === 'ar'
@@ -168,7 +177,7 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
       'high',
       ['white_check_mark', 'bell'],
     );
-    notify(lang === 'ar' ? 'تم فتح قناتك في ntfy وإرسال إشعار تجريبي!' : 'Opened your ntfy channel & sent test alert!');
+    notify(lang === 'ar' ? 'جاري فتح تطبيق ntfy على قناتك…' : 'Opening ntfy app on your channel…');
   }
 
   async function saveAndRegisterNtfyChannel() {
@@ -592,7 +601,7 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
                     : 'Connect your private ntfy break & study alerts once in one tap!'}
                 </p>
                 <div className="flex items-center gap-2">
-                  <button type="button" className="btn-jade !py-1.5 text-xs" onClick={() => openOneTapNtfy(false)}>
+                  <button type="button" className="btn-jade !py-1.5 text-xs" onClick={() => openOneTapNtfy(true)}>
                     ⚡ {lang === 'ar' ? 'ربط الآن (نقرة واحدة)' : 'One-Tap Connect'}
                   </button>
                   <button type="button" className="btn-ghost !py-1.5 text-xs" onClick={() => setPanel('ntfy')}>
@@ -736,7 +745,7 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
               </p>
               <code className="rounded-lg bg-black/40 px-3 py-1 font-mono text-xs text-emerald-300">{activePrivateTopic}</code>
               <div className="flex flex-wrap justify-center gap-2">
-                <button type="button" className="btn-jade text-xs" onClick={() => openOneTapNtfy(false)}>
+                <button type="button" className="btn-jade text-xs" onClick={() => openOneTapNtfy(true)}>
                   🌐 {lang === 'ar' ? 'فتح في المتصفح (نقرة واحدة)' : 'Open in Browser (1-Tap)'}
                 </button>
                 <button type="button" className="btn-gold text-xs" onClick={() => openOneTapNtfy(true)}>
@@ -848,7 +857,7 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
                 <p className="text-xs font-semibold text-cyan-200">
                   🔔 {lang === 'ar' ? 'قناة ntfy الخاصة بك' : 'Your Private ntfy Channel'}: <span className="font-mono text-emerald-300">{activePrivateTopic}</span>
                 </p>
-                <button type="button" className="btn-jade !py-1 text-xs" onClick={() => openOneTapNtfy(false)}>
+                <button type="button" className="btn-jade !py-1 text-xs" onClick={() => openOneTapNtfy(true)}>
                   ⚡ {lang === 'ar' ? 'فتح والاشتراك بنقرة' : '1-Tap Subscribe'}
                 </button>
               </div>
