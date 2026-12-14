@@ -106,6 +106,14 @@ function loadSavedTimer(code: string): { pt: PT; pomMin: number } {
   }
 }
 
+const TASK_COINS = 10;
+const TASK_XP = 15;
+
+function defaultPrivateTopic(code?: string): string {
+  const clean = (code || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
+  return clean ? squad-study- : 'squad-study-default';
+}
+
 export default function Home({ profile, setProfile, lang, setLang, onSignOut }: {
   profile: Profile; setProfile: (f: (p: Profile) => Profile) => void; lang: Lang; setLang: (l: Lang) => void; onSignOut: () => void;
 }) {
