@@ -727,6 +727,7 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
         <Sheet title={lang === 'ar' ? '🔔 ربط تنبيهات ntfy (مرة واحدة)' : '🔔 One-Tap ntfy Setup'} onClose={() => setPanel(null)}>
           <div className="space-y-4">
             <div className="flex flex-col items-center gap-3 rounded-2xl border border-cyan-400/20 bg-white/5 p-4 text-center">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={ntfyQrUrl} alt="ntfy QR" className="h-40 w-40 rounded-xl bg-white p-2" />
               <p className="text-xs text-slate-300">
                 {lang === 'ar'
