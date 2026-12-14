@@ -36,6 +36,10 @@ const SHOP = [
 ];
 const QUICK_AVATARS = ['emoji:🎓', 'emoji:🚀', 'emoji:🧠', 'emoji:⚡', 'emoji:🦉'];
 
+function defaultPrivateTopic(code: string): string {
+  return sanitizeNtfyTopic(`squad-${code.toLowerCase()}`);
+}
+
 function computeCurrentSeconds(pt: PT, atMs: number): number {
   const delta = pt.running && pt.since > 0 ? Math.max(0, (atMs - pt.since) / 1000) : 0;
   if (pt.mode === 'pomodoro') {
@@ -74,10 +78,11 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
   profile: Profile; setProfile: (f: (p: Profile) => Profile) => void; lang: Lang; setLang: (l: Lang) => void; onSignOut: () => void;
 }) {
   const T = (k: K) => tr(lang, k);
+  const autoTopic = defaultPrivateTopic(profile.code);
   const [data, setData] = useLocal<Data>('squad.data.' + profile.code, INIT);
-  const [ntfyTopic, setNtfyTopic] = useLocal<string>('squad.ntfy.topic.' + profile.code, '');
+  const [ntfyTopic, setNtfyTopic] = useLocal<string>('squad.ntfy.topic.' + profile.code, autoTopic);
   const [ntfyRegistered, setNtfyRegistered] = useLocal<boolean>('squad.ntfy.registered.' + profile.code, false);
-  const [ntfyInput, setNtfyInput] = useState(ntfyTopic);
+  const [ntfyInput, setNtfyInput] = useState(ntfyTopic || autoTopic);
   const [reminderNote, setReminderNote] = useState('');
   const [reminderDelayMin, setReminderDelayMin] = useState(10);
   const room = useRoom(profile);
@@ -100,13 +105,17 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
   const [sqName, setSqName] = useState('');
   const [sqCode, setSqCode] = useState('');
   const doneRoom = useRef(0);
+  const breakEndedAlerted = useRef(0);
   const avatarInputRef = useRef<HTMLInputElement>(null);
   const reminderTimeoutRef = useRef<number | null>(null);
   const dataRef = useRef(data);
   const ptRef = useRef(pt);
   useEffect(() => { dataRef.current = data; });
   useEffect(() => { ptRef.current = pt; });
-  useEffect(() => { setNtfyInput(ntfyTopic); }, [ntfyTopic]);
+  useEffect(() => {
+    const effective = sanitizeNtfyTopic(ntfyTopic) || autoTopic;
+    setNtfyInput(effective);
+  }, [ntfyTopic, autoTopic]);
   useEffect(() => () => {
     if (reminderTimeoutRef.current !== null) window.clearTimeout(reminderTimeoutRef.current);
   }, []);
@@ -115,12 +124,16 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
   const daily = data.daily.date === today() ? data.daily : { date: today(), todos: 0, quiz: false, claimed: [] as string[] };
   const ctx: AiCtx = { name: profile.name, age: profile.age, grade: profile.grade, curriculum: profile.curriculum, subject: data.session.subject, goal: data.session.goal, lang };
 
+  const activePrivateTopic = sanitizeNtfyTopic(ntfyTopic) || autoTopic;
+
+  const pushToPrivateChannel = useCallback(async (title: string, message: string, priority: 'default' | 'high' | 'urgent' = 'high', tags: string[] = ['bell']) => {
+    const targetTopic = sanitizeNtfyTopic(ntfyTopic) || autoTopic;
+    if (!targetTopic) return false;
+    return sendNtfyNotification({ topic: targetTopic, title, message, priority, tags });
+  }, [ntfyTopic, autoTopic]);
+
   async function saveAndRegisterNtfyChannel() {
-    const clean = sanitizeNtfyTopic(ntfyInput);
-    if (!clean) {
-      notify(lang === 'ar' ? 'اكتب اسم قناة صحيح لـ ntfy' : 'Enter a valid ntfy channel name');
-      return;
-    }
+    const clean = sanitizeNtfyTopic(ntfyInput) || autoTopic;
     const isFirstRegistration = !ntfyRegistered || clean !== ntfyTopic;
     setNtfyTopic(clean);
     setNtfyInput(clean);
@@ -128,18 +141,18 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
     if (isFirstRegistration) {
       const sent = await sendNtfyNotification({
         topic: clean,
-        title: lang === 'ar' ? 'Squad Study · تفعيل القناة' : 'Squad Study · Channel Linked',
+        title: lang === 'ar' ? 'Squad Study · قناتك الخاصة جاهزة' : 'Squad Study · Private Channel Ready',
         message:
           lang === 'ar'
-            ? `مرحبًا ${profile.name} (${profile.grade})! تم تسجيل قناتك لأول مرة بنجاح؛ ستصلك هنا تذكيرات المذاكرة والتنبيهات المهمة.`
-            : `Welcome ${profile.name} (${profile.grade})! Your ntfy channel is now registered for study reminders and alerts.`,
+            ? `مرحبًا ${profile.name} (${profile.grade})! تم تفعيل قناتك الخاصة (${clean}) لاستقبال تنبيهات البريك والعودة للمذاكرة.`
+            : `Welcome ${profile.name} (${profile.grade})! Your private channel (${clean}) is active for break and study alerts.`,
         priority: 'high',
         tags: ['books', 'bell'],
       });
       setNtfyRegistered(true);
       notify(
         sent
-          ? (lang === 'ar' ? `تم ربط القناة ${clean} وإرسال إشعار التفعيل` : `Linked ${clean} and sent welcome alert`)
+          ? (lang === 'ar' ? `تم تفعيل القناة الخاصة ${clean}` : `Activated private channel ${clean}`)
           : (lang === 'ar' ? `تم حفظ القناة ${clean}` : `Saved channel ${clean}`),
       );
     } else {
@@ -148,11 +161,7 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
   }
 
   async function triggerNtfyReminder() {
-    const clean = sanitizeNtfyTopic(ntfyTopic || ntfyInput);
-    if (!clean) {
-      notify(lang === 'ar' ? 'سجّل قناة ntfy أولًا' : 'Register an ntfy channel first');
-      return;
-    }
+    const clean = sanitizeNtfyTopic(ntfyTopic || ntfyInput) || autoTopic;
     const text =
       reminderNote.trim() ||
       (lang === 'ar'
@@ -170,7 +179,7 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
         priority: 'high',
         tags: ['alarm_clock', 'memo'],
       });
-      notify(ok ? (lang === 'ar' ? 'تم إرسال التذكير إلى ntfy' : 'Reminder sent to ntfy') : (lang === 'ar' ? 'تعذّر إرسال التذكير' : 'Failed to send reminder'));
+      notify(ok ? (lang === 'ar' ? `تم إرسال التذكير إلى ${clean}` : `Reminder sent to ${clean}`) : (lang === 'ar' ? 'تعذّر إرسال التذكير' : 'Failed to send reminder'));
     } else {
       reminderTimeoutRef.current = window.setTimeout(() => {
         void sendNtfyNotification({
@@ -264,8 +273,16 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
       return { ...p, xp: p.xp + m * 2, coins: p.coins + m, streak, lastStudy: t };
     });
     notify(`+${m * 2} XP · +${m} 🪙`);
+    void pushToPrivateChannel(
+      lang === 'ar' ? 'إتمام جلسة مذاكرة · وقت البريك' : 'Session Complete · Break Time',
+      lang === 'ar'
+        ? `أحسنت يا ${profile.name}! أنهيت ${m} دقيقة تركيز؛ خذ بريك قصير الآن.`
+        : `Great job ${profile.name}! You finished ${m} minutes of focus; enjoy a short break.`,
+      'high',
+      ['tada', 'coffee'],
+    );
     if (dataRef.current.session.goal.trim()) { setQuizMin(m); setPanel('quiz'); }
-  }, [setData, setProfile, notify]);
+  }, [setData, setProfile, notify, pushToPrivateChannel, lang, profile.name]);
 
   async function handleAvatarUpload(file: File) {
     try {
@@ -289,7 +306,22 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
   useEffect(() => {
     if (room.timer && rLeft <= 0 && doneRoom.current !== room.timer.startedAt) {
       doneRoom.current = room.timer.startedAt;
-      if (room.timer.kind === 'focus') finish(room.timer.duration / 60); else notify('Break is over. Back to it!');
+      if (room.timer.kind === 'focus') {
+        finish(room.timer.duration / 60);
+      } else {
+        notify('Break is over. Back to it!');
+        if (breakEndedAlerted.current !== room.timer.startedAt) {
+          breakEndedAlerted.current = room.timer.startedAt;
+          void pushToPrivateChannel(
+            lang === 'ar' ? 'البريك خلص · ارجع للمذاكرة' : 'Break Over · Back to Study',
+            lang === 'ar'
+              ? `البريك خلص يا ${profile.name}! جهّز نفسك وارجع لجلسة التركيز.`
+              : `Your break is over ${profile.name}! Time to get back to studying.`,
+            'urgent',
+            ['alarm_clock', 'books'],
+          );
+        }
+      }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [now]);
@@ -399,7 +431,22 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
           {tab === 'room' ? (
             <>
               <button className="btn-jade !px-6" onClick={() => room.startTimer(pomMin, 'focus')}>{T('go')} {pomMin}m</button>
-              <button className="btn-gold" onClick={() => room.startTimer(5, 'break')}>5m break</button>
+              <button
+                className="btn-gold"
+                onClick={() => {
+                  room.startTimer(5, 'break');
+                  void pushToPrivateChannel(
+                    lang === 'ar' ? 'وقت البريك · 5 دقائق' : 'Break Started · 5m',
+                    lang === 'ar'
+                      ? `خذ بريك لمدة 5 دقائق يا ${profile.name}؛ هنبهك أول ما البريك يخلص.`
+                      : `Take a 5-minute break ${profile.name}; we will alert you when it ends.`,
+                    'default',
+                    ['coffee', 'hourglass'],
+                  );
+                }}
+              >
+                5m break
+              </button>
               {room.timer && <button className="btn-ghost" onClick={room.stopTimer}>{T('stop')}</button>}
             </>
           ) : (
@@ -693,17 +740,17 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
 
             <div className="space-y-2 rounded-2xl border border-cyan-400/20 bg-cyan-500/5 p-3">
               <p className="text-xs font-semibold text-cyan-200">
-                🔔 {lang === 'ar' ? 'ربط قناة ntfy للتنبيهات والريمايندرز' : 'ntfy Channel Alerts & Reminders'}
+                🔔 {lang === 'ar' ? 'قناة ntfy الخاصة بك' : 'Your Private ntfy Channel'}: <span className="font-mono text-emerald-300">{activePrivateTopic}</span>
               </p>
               <div className="flex gap-2">
                 <input
                   className="input"
                   value={ntfyInput}
                   onChange={(e) => setNtfyInput(e.target.value)}
-                  placeholder={lang === 'ar' ? 'اسم القناة مثل: squad-mohammed' : 'Channel topic e.g. squad-mohammed'}
+                  placeholder={autoTopic}
                 />
                 <button type="button" className="btn-jade shrink-0 text-xs" onClick={() => void saveAndRegisterNtfyChannel()}>
-                  {ntfyRegistered && ntfyTopic ? (lang === 'ar' ? 'تحديث' : 'Update') : (lang === 'ar' ? 'تسجيل القناة' : 'Register')}
+                  {ntfyRegistered && ntfyTopic ? (lang === 'ar' ? 'تحديث' : 'Update') : (lang === 'ar' ? 'تفعيل القناة' : 'Activate')}
                 </button>
               </div>
               <div className="flex flex-wrap gap-2">
