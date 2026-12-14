@@ -38,7 +38,7 @@ function smartAcademicEngine(prompt: string, ar: boolean): string | null {
     return ar
       ? [
           'نظرية (قانون) فيثاغورس — شرح تفصيلي:',
-          '1) النص الأساسي: في أي مثلث قائم الزاوية، مساحة المربع المنشأ على الوتر (الضلع المقابل للزاوية القائمة) تساوي مجموع مساحتي المربعين المنشأين على ضلعي القائمة.',
+          '1) النص الأساسي: في أي مثلث قائم الزاوية، مربع طول الوتر (الضلع المقابل للزاوية القائمة) يساوي مجموع مربعي طولَي الضلعين الآخرين.',
           '2) الصيغة الرياضية: c² = a² + b²  (أو الوتر = √(a² + b²)).',
           '3) الرموز والشروط: تُطبّق فقط على المثلث قائم الزاوية (زاوية 90°). c هو طول الوتر (أطول ضلع)، و a و b هما طولا ضلعي القائمة. لإيجاد ضلع مجهول من القائمة: a = √(c² − b²).',
           '4) مثال تطبيقي: مثلث قائم الزاوية طولا ضلعي القائمة فيه 6 سم و 8 سم؛ إذًا c² = 6² + 8² = 36 + 64 = 100، ومنها c = √100 = 10 سم.',
@@ -120,9 +120,12 @@ function smartAcademicEngine(prompt: string, ar: boolean): string | null {
 
 function getGeminiCandidates(): string[] {
   const envModel = (process.env.GEMINI_MODEL || '').trim();
-  const defaults = ['gemini-2.5-flash-lite', 'gemini-2.5-flash', 'gemini-2.0-flash'];
+  const retiredOrBad = new Set(['gemini-2.5-flash-lite', 'gemini-2.5-flash', 'gemini-2.5-pro']);
+  const defaults = ['gemini-3.5-flash-lite', 'gemini-4-hydrogen', 'gemini-4-neon'];
   const list: string[] = [];
-  if (envModel && !envModel.includes('hydrogen')) list.push(envModel);
+  if (envModel && !retiredOrBad.has(envModel)) {
+    list.push(envModel);
+  }
   for (const d of defaults) {
     if (!list.includes(d)) list.push(d);
   }
