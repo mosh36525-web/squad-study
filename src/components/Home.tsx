@@ -15,32 +15,17 @@ import RoomPanel from './RoomPanel';
 import { AiPanel, Quiz } from './Ai';
 
 type Data = {
-  log: Record<string, number>;
-  
-  param($m)
-  $expr = $m.Groups[1].Value.Trim()
-  if ($expr -match 'replenishCompletedTodos') { return $m.Value }
-  return "todos: replenishCompletedTodos(d.todos, $expr, lang)"
-
-  goals: { id: string; text: string; done: boolean }[];
-  session: { goal: string; subject: string };
-  daily: { date: string; 
-  param($m)
-  $expr = $m.Groups[1].Value.Trim()
-  if ($expr -match 'replenishCompletedTodos') { return $m.Value }
-  return "todos: replenishCompletedTodos(d.todos, $expr, lang)"
-
-};
+  log: Record<string, number>;;
 const INIT: Data = { log: {}, 
   param($m)
   $expr = $m.Groups[1].Value.Trim()
   if ($expr -match 'replenishCompletedTodos') { return $m.Value }
-  return "todos: replenishCompletedTodos(d.todos, $expr, lang)"
+  return "todos: $expr"
 , goals: [], session: { goal: '', subject: '' }, daily: { date: '', 
   param($m)
   $expr = $m.Groups[1].Value.Trim()
   if ($expr -match 'replenishCompletedTodos') { return $m.Value }
-  return "todos: replenishCompletedTodos(d.todos, $expr, lang)"
+  return "todos: $expr"
 , quiz: false, claimed: [] } };
 type PT = { mode: 'pomodoro' | 'stopwatch'; running: boolean; base: number; since: number; pomMin?: number };
 type Panel = null | 'room' | 'ai' | 'shop' | 'settings' | 'quiz' | 'ntfy';
@@ -75,12 +60,12 @@ function replenishCompletedTodos(prev
   param($m)
   $expr = $m.Groups[1].Value.Trim()
   if ($expr -match 'replenishCompletedTodos') { return $m.Value }
-  return "todos: replenishCompletedTodos(d.todos, $expr, lang)"
+  return "todos: $expr"
 , next
   param($m)
   $expr = $m.Groups[1].Value.Trim()
   if ($expr -match 'replenishCompletedTodos') { return $m.Value }
-  return "todos: replenishCompletedTodos(d.todos, $expr, lang)"
+  return "todos: $expr"
 , lang: string): Array<{ id: string; title: string; done: boolean }> {
   let newlyCompleted = 0;
   for (const item of nextTodos) {
@@ -209,7 +194,7 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
   param($m)
   $expr = $m.Groups[1].Value.Trim()
   if ($expr -match 'replenishCompletedTodos') { return $m.Value }
-  return "todos: replenishCompletedTodos(d.todos, $expr, lang)"
+  return "todos: $expr"
 , quiz: false, claimed: [] as string[] };
   const ctx: AiCtx = { name: profile.name, age: profile.age, grade: profile.grade, curriculum: profile.curriculum, subject: data.session.subject, goal: data.session.goal, lang };
 
@@ -505,7 +490,7 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
   param($m)
   $expr = $m.Groups[1].Value.Trim()
   if ($expr -match 'replenishCompletedTodos') { return $m.Value }
-  return "todos: replenishCompletedTodos(d.todos, $expr, lang)"
+  return "todos: $expr"
 , done: !x.done } : x)),
       daily: {
         ...(d.daily.date === today() ? d.daily : daily),
@@ -513,7 +498,7 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
   param($m)
   $expr = $m.Groups[1].Value.Trim()
   if ($expr -match 'replenishCompletedTodos') { return $m.Value }
-  return "todos: replenishCompletedTodos(d.todos, $expr, lang)"
+  return "todos: $expr"
 , (d.daily.date === today() ? d.daily.todos : 0) + (completing ? 1 : -1)),
       },
     }));
@@ -784,7 +769,7 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
   param($m)
   $expr = $m.Groups[1].Value.Trim()
   if ($expr -match 'replenishCompletedTodos') { return $m.Value }
-  return "todos: replenishCompletedTodos(d.todos, $expr, lang)"
+  return "todos: $expr"
 
                   </li>
                 ))}
@@ -794,7 +779,7 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
   param($m)
   $expr = $m.Groups[1].Value.Trim()
   if ($expr -match 'replenishCompletedTodos') { return $m.Value }
-  return "todos: replenishCompletedTodos(d.todos, $expr, lang)"
+  return "todos: $expr"
 , { id: uid(), text: todoIn.trim(), done: false }] })); setTodoIn(''); } }}>
                 <input className="input" value={todoIn} onChange={(e) => setTodoIn(e.target.value)} placeholder="Task…" /><button className="btn-ghost">{T('add')}</button>
               </form>
