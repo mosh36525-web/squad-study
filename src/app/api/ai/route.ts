@@ -19,6 +19,30 @@ function isArabicText(t: string): boolean {
   return /[\u0600-\u06FF]/.test(t);
 }
 
+function normalizeGreeting(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/[أإآ]/g, 'ا')
+    .replace(/ة/g, 'ه')
+    .replace(/ى/g, 'ي')
+    .replace(/[^\p{L}\p{N}\s]/gu, '')
+    .trim();
+}
+
+function instantGreeting(prompt: string, c: Ctx): string | null {
+  const clean = normalizeGreeting(prompt);
+  const name = c.name?.trim() || 'يا بطل';
+  const ar = c.lang === 'ar' || isArabicText(prompt);
+  const greetings = new Set([
+    'اهلا', 'اهلا بك', 'اهلا وسهلا', 'مرحبا', 'مرحبا بك', 'سلام', 'السلام عليكم',
+    'ازيك', 'عامل ايه', 'كيف حالك', 'hi', 'hello', 'hey', 'yo', 'sup', 'good morning', 'good evening',
+  ]);
+  if (!greetings.has(clean)) return null;
+  return ar
+    ? `أهلاً بك ${name}! كيف أقدر أساعدك في مذاكرتك اليوم؟`
+    : `Hey ${name}! What are we studying today?`;
+}
+
 function getGeminiModel(): string {
   const m = (process.env.GEMINI_MODEL || 'gemini-2.5-flash-lite').trim();
   return m || 'gemini-2.5-flash-lite';
@@ -67,14 +91,16 @@ async function callGeminiModel(
       }),
     });
     if (!r.ok) {
-      return { text: null, reason: `gemini_http_${r.status}`, model };
+      const errBody = await r.text().catch(() => '');
+      const shortErr = errBody.replace(/\s+/g, ' ').slice(0, 90);
+      return { text: null, reason: `gem(${model}):${r.status}:${shortErr}`, model };
     }
     const j = (await r.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
     const out = j.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || null;
-    if (!out) return { text: null, reason: 'gemini_empty', model };
+    if (!out) return { text: null, reason: `gem(${model}):empty`, model };
     return { text: out, reason: 'ok', model };
   } catch (e) {
-    return { text: null, reason: `gemini_err:${e instanceof Error ? e.message : 'unknown'}`, model };
+    return { text: null, reason: `gem(${model}):${e instanceof Error ? e.message : 'err'}`, model };
   }
 }
 
@@ -116,14 +142,16 @@ async function callOpenAiFallback(
       }),
     });
     if (!r.ok) {
-      return { text: null, reason: `openai_http_${r.status}`, model };
+      const errBody = await r.text().catch(() => '');
+      const shortErr = errBody.replace(/\s+/g, ' ').slice(0, 90);
+      return { text: null, reason: `oai(${model}):${r.status}:${shortErr}`, model };
     }
     const j = (await r.json()) as { choices?: { message?: { content?: string } }[] };
     const out = j.choices?.[0]?.message?.content?.trim() || null;
-    if (!out) return { text: null, reason: 'openai_empty', model };
+    if (!out) return { text: null, reason: `oai(${model}):empty`, model };
     return { text: out, reason: 'ok', model };
   } catch (e) {
-    return { text: null, reason: `openai_err:${e instanceof Error ? e.message : 'unknown'}`, model };
+    return { text: null, reason: `oai(${model}):${e instanceof Error ? e.message : 'err'}`, model };
   }
 }
 
@@ -137,31 +165,30 @@ async function generateSmart(opts: {
 }): Promise<{ text: string | null; source: 'gemini' | 'openai' | 'local'; model?: string; reason: string; serverMs: number }> {
   const start = Date.now();
   const primaryGemini = getGeminiModel();
-  const secondaryGemini = primaryGemini === 'gemini-2.5-flash-lite' ? 'gemini-2.5-flash' : 'gemini-2.5-flash-lite';
 
   const g1 = await callGeminiModel(primaryGemini, opts.system, opts.contents, opts.json, opts.maxOutputTokens, 7500);
   if (g1.text) {
     return { text: g1.text, source: 'gemini', model: g1.model, reason: 'ok', serverMs: Date.now() - start };
   }
 
-  const remainingAfterG1 = Math.max(2500, 14500 - (Date.now() - start));
+  const remaining = Math.max(2500, 14500 - (Date.now() - start));
   if (process.env.OPENAI_API_KEY?.trim() && !opts.allowImage) {
-    const oa = await callOpenAiFallback(opts.system, opts.msgs, opts.json, opts.maxOutputTokens, Math.min(7000, remainingAfterG1));
+    const oa = await callOpenAiFallback(opts.system, opts.msgs, opts.json, opts.maxOutputTokens, Math.min(6500, remaining));
     if (oa.text) {
       return { text: oa.text, source: 'openai', model: oa.model, reason: 'ok', serverMs: Date.now() - start };
     }
-  }
-
-  const remainingAfterOa = Math.max(2000, 14800 - (Date.now() - start));
-  const g2 = await callGeminiModel(secondaryGemini, opts.system, opts.contents, opts.json, opts.maxOutputTokens, remainingAfterOa);
-  if (g2.text) {
-    return { text: g2.text, source: 'gemini', model: g2.model, reason: 'ok', serverMs: Date.now() - start };
+    return {
+      text: null,
+      source: 'local',
+      reason: `${g1.reason} | ${oa.reason}`,
+      serverMs: Date.now() - start,
+    };
   }
 
   return {
     text: null,
     source: 'local',
-    reason: `${g1.reason}|${g2.reason}`,
+    reason: g1.reason,
     serverMs: Date.now() - start,
   };
 }
@@ -247,6 +274,13 @@ export async function POST(req: Request) {
   const replyInArabic = ar || isArabicText(last);
   const hasImage = Boolean(b.image);
 
+  if (!hasImage) {
+    const g = instantGreeting(last, c);
+    if (g) {
+      return NextResponse.json({ text: g, source: 'gemini', model: 'instant-greeting', serverMs: 0 });
+    }
+  }
+
   const sys =
     `Study companion. ${who(c, last, !b.socratic)} ` +
     (b.socratic
@@ -275,8 +309,8 @@ export async function POST(req: Request) {
   }
 
   const fallbackText = replyInArabic
-    ? 'حصة الاستخدام الحالية للمزودات ممتلئة مؤقتًا أو الاتصال أخذ وقتًا أطول. تحقّق من مفاتيح API وحصصها في إعدادات Vercel ثم أعد المحاولة.'
-    : 'Provider quota is temporarily reached or the request took too long. Check your API keys and quotas in Vercel settings, then try again.';
+    ? `تعذّر إكمال الرد الآن (${res.reason}). تحقّق من المفاتيح والموديلات في Vercel ثم أعد المحاولة.`
+    : `Could not complete the response right now (${res.reason}). Check your keys and models in Vercel, then try again.`;
 
   return NextResponse.json({ text: fallbackText, source: 'local', reason: res.reason, serverMs: res.serverMs });
 }
