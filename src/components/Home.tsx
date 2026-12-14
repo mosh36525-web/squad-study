@@ -37,7 +37,7 @@ const SHOP = [
 const QUICK_AVATARS = ['emoji:🎓', 'emoji:🚀', 'emoji:🧠', 'emoji:⚡', 'emoji:🦉'];
 
 function defaultPrivateTopic(code: string): string {
-  return sanitizeNtfyTopic(code.toLowerCase());
+  return sanitizeNtfyTopic(code);
 }
 
 function computeCurrentSeconds(pt: PT, atMs: number): number {
@@ -80,7 +80,7 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
   const T = (k: K) => tr(lang, k);
   const autoTopic = defaultPrivateTopic(profile.code);
   const [data, setData] = useLocal<Data>('squad.data.' + profile.code, INIT);
-  const [ntfyTopic, setNtfyTopic] = useLocal<string>('squad.ntfy.topic.' + profile.code, autoTopic);
+  const [ntfyTopic, setNtfyTopic] = useLocal<string>('squad.ntfy.topic.exact.' + profile.code, autoTopic);
   const [ntfyRegistered, setNtfyRegistered] = useLocal<boolean>('squad.ntfy.registered.' + profile.code, false);
   const [ntfySubscribedOnce, setNtfySubscribedOnce] = useLocal<boolean>('squad.ntfy.subscribed.' + profile.code, false);
   const [ntfyInput, setNtfyInput] = useState(ntfyTopic || autoTopic);

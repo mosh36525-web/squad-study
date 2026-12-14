@@ -8,13 +8,7 @@
 }
 
 export function sanitizeNtfyTopic(raw: string): string {
-  return raw
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9_-]/g, '-')
-    .replace(/-+/g, '-')
-    .replace(/^-|-$/g, '')
-    .slice(0, 64);
+  return raw.trim().slice(0, 64);
 }
 
 export async function sendNtfyNotification({
@@ -28,20 +22,18 @@ export async function sendNtfyNotification({
   const cleanTopic = sanitizeNtfyTopic(topic);
   if (!cleanTopic) return false;
 
-  const headers: Record<string, string> = {
-    Title: title,
-    Priority: priority,
-    Tags: tags.join(','),
-  };
-  if (delay) {
-    headers.Delay = delay;
-  }
-
   try {
-    const res = await fetch(`https://ntfy.sh/${encodeURIComponent(cleanTopic)}`, {
+    const res = await fetch('/api/ntfy', {
       method: 'POST',
-      headers,
-      body: message,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        topic: cleanTopic,
+        title,
+        message,
+        priority,
+        tags,
+        delay,
+      }),
     });
     return res.ok;
   } catch {
