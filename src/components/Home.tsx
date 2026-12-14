@@ -15,15 +15,11 @@ import RoomPanel from './RoomPanel';
 import { AiPanel, Quiz } from './Ai';
 
 type Data = {
-  log: Record<string, number>;;
+  log: Record<string, number>;
 const INIT: Data = { log: {}, 
-  param($m)
-  $expr = $m.Groups[1].Value.Trim()
   if ($expr -match 'replenishCompletedTodos') { return $m.Value }
   return "todos: $expr"
 , goals: [], session: { goal: '', subject: '' }, daily: { date: '', 
-  param($m)
-  $expr = $m.Groups[1].Value.Trim()
   if ($expr -match 'replenishCompletedTodos') { return $m.Value }
   return "todos: $expr"
 , quiz: false, claimed: [] } };
@@ -57,13 +53,9 @@ function pickNextInfiniteTask(existingTitles: string[], lang: string, seed: numb
 }
 
 function replenishCompletedTodos(prev
-  param($m)
-  $expr = $m.Groups[1].Value.Trim()
   if ($expr -match 'replenishCompletedTodos') { return $m.Value }
   return "todos: $expr"
 , next
-  param($m)
-  $expr = $m.Groups[1].Value.Trim()
   if ($expr -match 'replenishCompletedTodos') { return $m.Value }
   return "todos: $expr"
 , lang: string): Array<{ id: string; title: string; done: boolean }> {
@@ -191,8 +183,6 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
 
   const notify = useCallback((s: string) => { setToast(s); setTimeout(() => setToast(''), 2800); }, []);
   const daily = data.daily.date === today() ? data.daily : { date: today(), 
-  param($m)
-  $expr = $m.Groups[1].Value.Trim()
   if ($expr -match 'replenishCompletedTodos') { return $m.Value }
   return "todos: $expr"
 , quiz: false, claimed: [] as string[] };
@@ -487,16 +477,12 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
     setData((d) => ({
       ...d,
       
-  param($m)
-  $expr = $m.Groups[1].Value.Trim()
   if ($expr -match 'replenishCompletedTodos') { return $m.Value }
   return "todos: $expr"
 , done: !x.done } : x)),
       daily: {
         ...(d.daily.date === today() ? d.daily : daily),
         
-  param($m)
-  $expr = $m.Groups[1].Value.Trim()
   if ($expr -match 'replenishCompletedTodos') { return $m.Value }
   return "todos: $expr"
 , (d.daily.date === today() ? d.daily.todos : 0) + (completing ? 1 : -1)),
@@ -766,8 +752,6 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
                     <input type="checkbox" checked={t.done} onChange={() => toggleTodo(t.id)} />
                     <span className={t.done ? 'text-slate-500 line-through' : ''}>{t.text}</span>
                     <button className="ms-auto text-slate-500 hover:text-rose-300" onClick={() => setData((d) => ({ ...d, 
-  param($m)
-  $expr = $m.Groups[1].Value.Trim()
   if ($expr -match 'replenishCompletedTodos') { return $m.Value }
   return "todos: $expr"
 
@@ -776,8 +760,6 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
                 {data.todos.length === 0 && <li className="text-sm text-slate-500">Nothing here yet. Add your first task.</li>}
               </ul>
               <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (todoIn.trim()) { setData((d) => ({ ...d, 
-  param($m)
-  $expr = $m.Groups[1].Value.Trim()
   if ($expr -match 'replenishCompletedTodos') { return $m.Value }
   return "todos: $expr"
 , { id: uid(), text: todoIn.trim(), done: false }] })); setTodoIn(''); } }}>
