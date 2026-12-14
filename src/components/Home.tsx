@@ -180,6 +180,25 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
     notify(lang === 'ar' ? 'جاري فتح تطبيق ntfy على قناتك…' : 'Opening ntfy app on your channel…');
   }
 
+  async function sendTestNtfyAlert() {
+    const clean = sanitizeNtfyTopic(ntfyTopic || ntfyInput) || autoTopic;
+    const ok = await sendNtfyNotification({
+      topic: clean,
+      title: lang === 'ar' ? 'رسالة تجربة · Squad Study' : 'Test Alert · Squad Study',
+      message:
+        lang === 'ar'
+          ? `تجربة إشعارات ناجحة يا ${profile.name}! قناتك (${clean}) شغالة تمام وهتوصلك تنبيهات البريك والمذاكرة.`
+          : `Test notification delivered to ${profile.name}! Your channel (${clean}) is live for break and study alerts.`,
+      priority: 'high',
+      tags: ['white_check_mark', 'bell'],
+    });
+    notify(
+      ok
+        ? (lang === 'ar' ? `تم إرسال رسالة التجربة إلى ${clean}` : `Test alert sent to ${clean}`)
+        : (lang === 'ar' ? 'تعذّر إرسال رسالة التجربة' : 'Failed to send test alert'),
+    );
+  }
+
   async function saveAndRegisterNtfyChannel() {
     const clean = sanitizeNtfyTopic(ntfyInput) || autoTopic;
     const isFirstRegistration = !ntfyRegistered || clean !== ntfyTopic;
