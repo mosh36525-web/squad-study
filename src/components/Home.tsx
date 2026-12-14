@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AiCtx, Member, Profile } from '@/lib/types';
 import { tr, type K, type Lang } from '@/lib/i18n';
@@ -20,12 +20,46 @@ type Data = {
   daily: { date: string; todos: number; quiz: boolean; claimed: string[] };
 };
 const INIT: Data = { log: {}, todos: [], goals: [], session: { goal: '', subject: '' }, daily: { date: '', todos: 0, quiz: false, claimed: [] } };
-type PT = { mode: 'pomodoro' | 'stopwatch'; running: boolean; base: number; since: number };
+type PT = { mode: 'pomodoro' | 'stopwatch'; running: boolean; base: number; since: number; pomMin?: number };
 type Panel = null | 'room' | 'ai' | 'shop' | 'settings' | 'quiz';
 const SHOP = [
   { id: '🔥', name: 'Streak flame', price: 50 }, { id: '🦉', name: 'Night owl', price: 80 },
   { id: '🚀', name: 'Rocket', price: 120 }, { id: '👑', name: 'Crown', price: 200 }, { id: '🧠', name: 'Big brain', price: 300 },
 ];
+
+function computeCurrentSeconds(pt: PT, atMs: number): number {
+  const delta = pt.running && pt.since > 0 ? Math.max(0, (atMs - pt.since) / 1000) : 0;
+  if (pt.mode === 'pomodoro') {
+    return Math.max(0, pt.base - delta);
+  }
+  return Math.max(0, pt.base + delta);
+}
+
+function loadSavedTimer(code: string): { pt: PT; pomMin: number } {
+  const fallbackPom = 25;
+  const fallbackPt: PT = { mode: 'pomodoro', running: false, base: fallbackPom * 60, since: 0, pomMin: fallbackPom };
+  if (typeof window === 'undefined') return { pt: fallbackPt, pomMin: fallbackPom };
+  try {
+    const raw = window.localStorage.getItem('squad.timer.' + code);
+    if (!raw) return { pt: fallbackPt, pomMin: fallbackPom };
+    const parsed = JSON.parse(raw) as Partial<PT> & { savedAt?: number };
+    const mode: PT['mode'] = parsed.mode === 'stopwatch' ? 'stopwatch' : 'pomodoro';
+    const savedPomMin = typeof parsed.pomMin === 'number' && parsed.pomMin > 0 ? parsed.pomMin : fallbackPom;
+    const rawBase = typeof parsed.base === 'number' && Number.isFinite(parsed.base) ? parsed.base : savedPomMin * 60;
+    const wasRunning = Boolean(parsed.running);
+    const since = typeof parsed.since === 'number' && parsed.since > 0 ? parsed.since : 0;
+    const refTime = typeof parsed.savedAt === 'number' && parsed.savedAt > since ? parsed.savedAt : Date.now();
+    const elapsed = wasRunning && since > 0 ? Math.max(0, (refTime - since) / 1000) : 0;
+    const pausedSec = mode === 'pomodoro' ? Math.max(0, rawBase - elapsed) : Math.max(0, rawBase + elapsed);
+    const safeSec = mode === 'pomodoro' && pausedSec <= 0 ? savedPomMin * 60 : pausedSec;
+    return {
+      pt: { mode, running: false, base: safeSec, since: 0, pomMin: savedPomMin },
+      pomMin: savedPomMin,
+    };
+  } catch {
+    return { pt: fallbackPt, pomMin: fallbackPom };
+  }
+}
 
 export default function Home({ profile, setProfile, lang, setLang, onSignOut }: {
   profile: Profile; setProfile: (f: (p: Profile) => Profile) => void; lang: Lang; setLang: (l: Lang) => void; onSignOut: () => void;
@@ -41,8 +75,9 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
   const [online, setOnline] = useState(true);
   const [now, setNow] = useState(() => Date.now());
   const [tab, setTab] = useState<'room' | 'pomodoro' | 'stopwatch'>('pomodoro');
-  const [pomMin, setPomMin] = useState(25);
-  const [pt, setPt] = useState<PT>({ mode: 'pomodoro', running: false, base: 25 * 60, since: 0 });
+  const initialTimer = loadSavedTimer(profile.code);
+  const [pomMin, setPomMin] = useState(initialTimer.pomMin);
+  const [pt, setPt] = useState<PT>(initialTimer.pt);
   const [quizMin, setQuizMin] = useState(0);
   const [mem, setMem] = useState<Member[]>([]);
   const [todoIn, setTodoIn] = useState('');
@@ -52,11 +87,57 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
   const [sqCode, setSqCode] = useState('');
   const doneRoom = useRef(0);
   const dataRef = useRef(data);
+  const ptRef = useRef(pt);
   useEffect(() => { dataRef.current = data; });
+  useEffect(() => { ptRef.current = pt; });
 
   const notify = useCallback((s: string) => { setToast(s); setTimeout(() => setToast(''), 2800); }, []);
   const daily = data.daily.date === today() ? data.daily : { date: today(), todos: 0, quiz: false, claimed: [] as string[] };
   const ctx: AiCtx = { name: profile.name, age: profile.age, grade: profile.grade, curriculum: profile.curriculum, subject: data.session.subject, goal: data.session.goal, lang };
+
+  const persistTimerSnapshot = useCallback((pauseIfRunning = false) => {
+    try {
+      const current = ptRef.current;
+      const snapshotTime = Date.now();
+      const computedSec = computeCurrentSeconds(current, snapshotTime);
+      const payload = {
+        mode: current.mode,
+        running: pauseIfRunning ? false : current.running,
+        base: pauseIfRunning ? computedSec : current.base,
+        since: pauseIfRunning ? 0 : current.since,
+        pomMin,
+        savedAt: snapshotTime,
+      };
+      window.localStorage.setItem('squad.timer.' + profile.code, JSON.stringify(payload));
+    } catch {
+      // ignore storage errors
+    }
+  }, [pomMin, profile.code]);
+
+  useEffect(() => {
+    const loaded = loadSavedTimer(profile.code);
+    setPomMin(loaded.pomMin);
+    setPt(loaded.pt);
+  }, [profile.code]);
+
+  useEffect(() => {
+    persistTimerSnapshot(false);
+  }, [pt, pomMin, persistTimerSnapshot]);
+
+  useEffect(() => {
+    const onPageHide = () => persistTimerSnapshot(true);
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') persistTimerSnapshot(true);
+    };
+    window.addEventListener('pagehide', onPageHide);
+    window.addEventListener('beforeunload', onPageHide);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('pagehide', onPageHide);
+      window.removeEventListener('beforeunload', onPageHide);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [persistTimerSnapshot]);
 
   useEffect(() => { const i = setInterval(() => setNow(Date.now()), 500); return () => clearInterval(i); }, []);
   useEffect(() => {
@@ -93,8 +174,8 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
   }, [setData, setProfile, notify]);
 
   // personal timer values
-  const pv = pt.mode === 'pomodoro' ? pt.base - (pt.running ? (now - pt.since) / 1000 : 0) : pt.base + (pt.running ? (now - pt.since) / 1000 : 0);
-  const resetPt = (mode: PT['mode'], min = pomMin) => setPt({ mode, running: false, base: mode === 'pomodoro' ? min * 60 : 0, since: 0 });
+  const pv = computeCurrentSeconds(pt, now);
+  const resetPt = (mode: PT['mode'], min = pomMin) => setPt({ mode, running: false, base: mode === 'pomodoro' ? min * 60 : 0, since: 0, pomMin: min });
   useEffect(() => {
     if (pt.running && pt.mode === 'pomodoro' && pv <= 0) { finish(pomMin); resetPt('pomodoro'); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -170,7 +251,7 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
       <div className="mb-5 flex rounded-xl bg-white/5 p-1">
         {(['stopwatch', 'pomodoro', 'room'] as const).map((k) => (
           <button key={k} className={`flex-1 rounded-lg px-2 py-1.5 text-xs font-semibold transition sm:text-sm ${tab === k ? 'bg-gradient-to-br from-emerald-400 to-teal-500 text-ink' : 'text-slate-300 hover:bg-white/5'}`}
-            onClick={() => { setTab(k); if (k !== 'room' && !pt.running) resetPt(k); }}>
+            onClick={() => { setTab(k); if (k !== 'room' && !pt.running) setPt((prev) => ({ ...prev, mode: k })); }}>
             {k === 'stopwatch' ? 'Stopwatch' : k === 'pomodoro' ? 'Pomodoro' : 'Room Pomodoro'}
           </button>
         ))}
@@ -203,7 +284,7 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
             </>
           ) : (
             <>
-              <button className="btn-jade !px-6" onClick={() => setPt(pt.running ? { ...pt, running: false, base: pv } : { ...pt, running: true, since: Date.now() })}>{pt.running ? T('pause') : T('go')}</button>
+              <button className="btn-jade !px-6" onClick={() => setPt(pt.running ? { ...pt, running: false, base: pv, since: 0 } : { ...pt, running: true, since: Date.now() })}>{pt.running ? T('pause') : T('go')}</button>
               {pt.mode === 'stopwatch' && pv >= 60 && <button className="btn-gold" onClick={() => { finish(pv / 60); resetPt('stopwatch'); }}>{T('finish')}</button>}
               <button className="btn-ghost" onClick={() => resetPt(pt.mode)}>{T('reset')}</button>
             </>
@@ -234,7 +315,7 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
         {peers.length === 0 && <li className="px-1 text-xs text-slate-500">Nobody else is here yet. Share the app link with your squad.</li>}
       </ul>
       <div className="flex flex-wrap gap-2">
-        <button className={room.voice ? 'btn-gold' : 'btn-jade'} onClick={async () => { const ok = await room.toggleVoice(); if (!ok) notify('Microphone blocked. Allow mic access in your browser.'); }}>{room.voice ? '📞 Leave' : '🎙️ Join voice'}</button>
+        <button className={room.voice ? 'btn-gold' : 'btn-jade'} onClick={async () => { const ok = await room.toggleVoice(); if (!ok) notify('Microphone blocked. Allow mic access in your browser.'); }}>{room.voice ? '📵 Leave' : '🎙️ Join voice'}</button>
         {room.voice && <button className="btn-ghost" onClick={room.toggleMute}>{room.muted ? '🔇 Unmute' : '🎤 Mute'}</button>}
         <button className={room.hand ? 'btn-gold' : 'btn-ghost'} onClick={room.toggleHand}>✋ {T('hand')}</button>
         <button className="btn-ghost" onClick={() => { peers.forEach((p) => room.nudge(p.id)); notify(peers.length ? 'Nudge sent' : 'Nobody to nudge yet'); }}>👋 Nudge</button>
@@ -311,7 +392,7 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
               </form>
             </Card>
             <Card title="الأهداف المشتركة" icon="🤝" className="h-full" right={<span className="chip">Shared goals</span>}>
-              
+
               <ul className="mb-2 space-y-1">
                 {room.goals.map((g) => (
                   <li key={g.id} className="flex items-center gap-2 text-sm">
@@ -401,7 +482,7 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
               <p className="mb-2 text-xs text-slate-400">{week.reduce((a, b) => a + b, 0)} min this week · {data.log[today()] || 0} min {T('today')}</p>
               <div className="grid grid-cols-7 gap-1">{heat.map((h) => <div key={h.d} title={`${h.d}: ${h.m} min`} className={`aspect-square rounded-md ${heatCls(h.m)}`} />)}</div>
             </Card>
-          
+
             </div>
           </>
         )}
@@ -410,7 +491,7 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
       {panel === 'room' && <Sheet title={`🎓 ${T('room')}`} onClose={() => setPanel(null)}><RoomPanel room={room} me={profile} notify={notify} /></Sheet>}
       {panel === 'ai' && <Sheet title={`✨ ${T('ai')}`} side onClose={() => setPanel(null)}><AiPanel ctx={ctx} /></Sheet>}
       {panel === 'quiz' && (
-        <Sheet title={`🧪 ${T('mastery')}`} onClose={() => setPanel(null)}>
+        <Sheet title={`🧠 ${T('mastery')}`} onClose={() => setPanel(null)}>
           <Quiz ctx={ctx} minutes={quizMin} onDone={(s, t) => {
             const xp = s * 10;
             setProfile((p) => ({ ...p, xp: p.xp + xp }));
