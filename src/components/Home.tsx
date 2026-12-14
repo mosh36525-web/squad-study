@@ -16,12 +16,32 @@ import { AiPanel, Quiz } from './Ai';
 
 type Data = {
   log: Record<string, number>;
-  todos: { id: string; text: string; done: boolean }[];
+  
+  param($m)
+  $expr = $m.Groups[1].Value.Trim()
+  if ($expr -match 'replenishCompletedTodos') { return $m.Value }
+  return "todos: replenishCompletedTodos(d.todos, $expr, lang)"
+
   goals: { id: string; text: string; done: boolean }[];
   session: { goal: string; subject: string };
-  daily: { date: string; todos: number; quiz: boolean; claimed: string[] };
+  daily: { date: string; 
+  param($m)
+  $expr = $m.Groups[1].Value.Trim()
+  if ($expr -match 'replenishCompletedTodos') { return $m.Value }
+  return "todos: replenishCompletedTodos(d.todos, $expr, lang)"
+
 };
-const INIT: Data = { log: {}, todos: [], goals: [], session: { goal: '', subject: '' }, daily: { date: '', todos: 0, quiz: false, claimed: [] } };
+const INIT: Data = { log: {}, 
+  param($m)
+  $expr = $m.Groups[1].Value.Trim()
+  if ($expr -match 'replenishCompletedTodos') { return $m.Value }
+  return "todos: replenishCompletedTodos(d.todos, $expr, lang)"
+, goals: [], session: { goal: '', subject: '' }, daily: { date: '', 
+  param($m)
+  $expr = $m.Groups[1].Value.Trim()
+  if ($expr -match 'replenishCompletedTodos') { return $m.Value }
+  return "todos: replenishCompletedTodos(d.todos, $expr, lang)"
+, quiz: false, claimed: [] } };
 type PT = { mode: 'pomodoro' | 'stopwatch'; running: boolean; base: number; since: number; pomMin?: number };
 type Panel = null | 'room' | 'ai' | 'shop' | 'settings' | 'quiz' | 'ntfy';
 const INFINITE_TASK_POOL: Array<{ ar: string; en: string }> = [
@@ -49,6 +69,39 @@ function pickNextInfiniteTask(existingTitles: string[], lang: string, seed: numb
   const fallbackItem = INFINITE_TASK_POOL[seed % INFINITE_TASK_POOL.length];
   const baseTitle = lang === 'ar' ? fallbackItem.ar : fallbackItem.en;
   return `${baseTitle} #${(seed % 90) + 2}`;
+}
+
+function replenishCompletedTodos(prev
+  param($m)
+  $expr = $m.Groups[1].Value.Trim()
+  if ($expr -match 'replenishCompletedTodos') { return $m.Value }
+  return "todos: replenishCompletedTodos(d.todos, $expr, lang)"
+, next
+  param($m)
+  $expr = $m.Groups[1].Value.Trim()
+  if ($expr -match 'replenishCompletedTodos') { return $m.Value }
+  return "todos: replenishCompletedTodos(d.todos, $expr, lang)"
+, lang: string): Array<{ id: string; title: string; done: boolean }> {
+  let newlyCompleted = 0;
+  for (const item of nextTodos) {
+    const oldItem = prevTodos.find((x) => x.id === item.id);
+    if (oldItem && !oldItem.done && item.done) {
+      newlyCompleted += 1;
+    }
+  }
+  if (newlyCompleted === 0) return nextTodos;
+
+  const result = [...nextTodos];
+  for (let k = 0; k < newlyCompleted; k++) {
+    const activeTitles = result.filter((t) => !t.done).map((t) => t.title);
+    const title = pickNextInfiniteTask(activeTitles, lang, Date.now() + result.length + k * 7);
+    result.push({
+      id: 'auto-' + Date.now() + '-' + k + '-' + Math.random().toString(36).slice(2, 6),
+      title,
+      done: false,
+    });
+  }
+  return result;
 }
 const TASK_COINS = 10;
 const TASK_XP = 15;
@@ -89,10 +142,13 @@ function loadSavedTimer(code: string): { pt: PT; pomMin: number } {
     const since = typeof parsed.since === 'number' && parsed.since > 0 ? parsed.since : 0;
     const refTime = typeof parsed.savedAt === 'number' && parsed.savedAt > since ? parsed.savedAt : Date.now();
     const elapsed = wasRunning && since > 0 ? Math.max(0, (refTime - since) / 1000) : 0;
-    const pausedSec = mode === 'pomodoro' ? Math.max(0, rawBase - elapsed) : Math.max(0, rawBase + elapsed);
-    const safeSec = mode === 'pomodoro' && pausedSec <= 0 ? savedPomMin * 60 : pausedSec;
+    const liveSec = wasRunning
+      ? (mode === 'pomodoro' ? Math.max(0, rawBase - elapsed) : Math.max(0, rawBase + elapsed))
+      : (mode === 'pomodoro' ? Math.max(0, rawBase - elapsed) : Math.max(0, rawBase + elapsed));
+    const safeSec = mode === 'pomodoro' && !wasRunning && liveSec <= 0 ? savedPomMin * 60 : liveSec;
+    const keepRunning = wasRunning && (mode === 'stopwatch' || liveSec > 0);
     return {
-      pt: { mode, running: false, base: safeSec, since: 0, pomMin: savedPomMin },
+      pt: { mode, running: keepRunning, base: safeSec, since: keepRunning ? Date.now() : 0, pomMin: savedPomMin },
       pomMin: savedPomMin,
     };
   } catch {
@@ -149,7 +205,12 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
   }, []);
 
   const notify = useCallback((s: string) => { setToast(s); setTimeout(() => setToast(''), 2800); }, []);
-  const daily = data.daily.date === today() ? data.daily : { date: today(), todos: 0, quiz: false, claimed: [] as string[] };
+  const daily = data.daily.date === today() ? data.daily : { date: today(), 
+  param($m)
+  $expr = $m.Groups[1].Value.Trim()
+  if ($expr -match 'replenishCompletedTodos') { return $m.Value }
+  return "todos: replenishCompletedTodos(d.todos, $expr, lang)"
+, quiz: false, claimed: [] as string[] };
   const ctx: AiCtx = { name: profile.name, age: profile.age, grade: profile.grade, curriculum: profile.curriculum, subject: data.session.subject, goal: data.session.goal, lang };
 
   const activePrivateTopic = sanitizeNtfyTopic(ntfyTopic) || autoTopic;
@@ -440,10 +501,20 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
     const completing = !target.done;
     setData((d) => ({
       ...d,
-      todos: d.todos.map((x) => (x.id === id ? { ...x, done: !x.done } : x)),
+      
+  param($m)
+  $expr = $m.Groups[1].Value.Trim()
+  if ($expr -match 'replenishCompletedTodos') { return $m.Value }
+  return "todos: replenishCompletedTodos(d.todos, $expr, lang)"
+, done: !x.done } : x)),
       daily: {
         ...(d.daily.date === today() ? d.daily : daily),
-        todos: Math.max(0, (d.daily.date === today() ? d.daily.todos : 0) + (completing ? 1 : -1)),
+        
+  param($m)
+  $expr = $m.Groups[1].Value.Trim()
+  if ($expr -match 'replenishCompletedTodos') { return $m.Value }
+  return "todos: replenishCompletedTodos(d.todos, $expr, lang)"
+, (d.daily.date === today() ? d.daily.todos : 0) + (completing ? 1 : -1)),
       },
     }));
     setProfile((p) => ({
@@ -709,12 +780,22 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
                   <li key={t.id} className="flex items-center gap-2 text-sm">
                     <input type="checkbox" checked={t.done} onChange={() => toggleTodo(t.id)} />
                     <span className={t.done ? 'text-slate-500 line-through' : ''}>{t.text}</span>
-                    <button className="ms-auto text-slate-500 hover:text-rose-300" onClick={() => setData((d) => ({ ...d, todos: d.todos.filter((x) => x.id !== t.id) }))}>✕</button>
+                    <button className="ms-auto text-slate-500 hover:text-rose-300" onClick={() => setData((d) => ({ ...d, 
+  param($m)
+  $expr = $m.Groups[1].Value.Trim()
+  if ($expr -match 'replenishCompletedTodos') { return $m.Value }
+  return "todos: replenishCompletedTodos(d.todos, $expr, lang)"
+
                   </li>
                 ))}
                 {data.todos.length === 0 && <li className="text-sm text-slate-500">Nothing here yet. Add your first task.</li>}
               </ul>
-              <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (todoIn.trim()) { setData((d) => ({ ...d, todos: [...d.todos, { id: uid(), text: todoIn.trim(), done: false }] })); setTodoIn(''); } }}>
+              <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (todoIn.trim()) { setData((d) => ({ ...d, 
+  param($m)
+  $expr = $m.Groups[1].Value.Trim()
+  if ($expr -match 'replenishCompletedTodos') { return $m.Value }
+  return "todos: replenishCompletedTodos(d.todos, $expr, lang)"
+, { id: uid(), text: todoIn.trim(), done: false }] })); setTodoIn(''); } }}>
                 <input className="input" value={todoIn} onChange={(e) => setTodoIn(e.target.value)} placeholder="Task…" /><button className="btn-ghost">{T('add')}</button>
               </form>
             </Card>
