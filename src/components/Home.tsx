@@ -181,7 +181,7 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
   }
 
   async function sendTestNtfyAlert() {
-    const clean = sanitizeNtfyTopic(ntfyTopic || ntfyInput) || autoTopic;
+    const clean = sanitizeNtfyTopic(ntfyTopic || ntfyInput || profile.code || autoTopic);
     const ok = await sendNtfyNotification({
       topic: clean,
       title: lang === 'ar' ? 'رسالة تجربة · Squad Study' : 'Test Alert · Squad Study',
@@ -228,7 +228,7 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
   }
 
   async function triggerNtfyReminder() {
-    const clean = sanitizeNtfyTopic(ntfyTopic || ntfyInput) || autoTopic;
+    const clean = sanitizeNtfyTopic(ntfyTopic || ntfyInput || profile.code || autoTopic);
     const text =
       reminderNote.trim() ||
       (lang === 'ar'
