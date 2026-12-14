@@ -37,7 +37,7 @@ const SHOP = [
 const QUICK_AVATARS = ['emoji:🎓', 'emoji:🚀', 'emoji:🧠', 'emoji:⚡', 'emoji:🦉'];
 
 function defaultPrivateTopic(code: string): string {
-  return sanitizeNtfyTopic(`squad-${code.toLowerCase()}`);
+  return sanitizeNtfyTopic(code.toLowerCase());
 }
 
 function computeCurrentSeconds(pt: PT, atMs: number): number {
