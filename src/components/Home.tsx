@@ -603,8 +603,16 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
                     : 'Connect your private ntfy break & study alerts once in one tap!'}
                 </p>
                 <div className="flex items-center gap-2">
-                  <button type="button" className="btn-jade !py-1.5 text-xs" onClick={() => openOneTapNtfy(true)}>
-                    ⚡ {lang === 'ar' ? 'ربط الآن (نقرة واحدة)' : 'One-Tap Connect'}
+                  <button
+                    type="button"
+                    className="btn-jade !py-1.5 text-xs"
+                    onClick={() => {
+                      void navigator.clipboard.writeText(activePrivateTopic);
+                      setNtfySubscribedOnce(true);
+                      notify(lang === 'ar' ? 'تم نسخ كود القناة! الصقه في ntfy' : 'Channel code copied! Paste in ntfy');
+                    }}
+                  >
+                    📋 {lang === 'ar' ? 'نسخ كود القناة' : 'Copy Channel Code'}
                   </button>
                   <button type="button" className="btn-ghost !py-1.5 text-xs" onClick={() => setPanel('ntfy')}>
                     📱 QR
