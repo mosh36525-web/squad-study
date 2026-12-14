@@ -16,12 +16,7 @@ import { AiPanel, Quiz } from './Ai';
 
 type Data = {
   log: Record<string, number>;
-const INIT: Data = { log: {}, 
-  if ($expr -match 'replenishCompletedTodos') { return $m.Value }
-  return "todos: $expr"
-, goals: [], session: { goal: '', subject: '' }, daily: { date: '', 
-  if ($expr -match 'replenishCompletedTodos') { return $m.Value }
-  return "todos: $expr"
+const INIT: Data = { log: {}, todos: [], goals: [], session: { goal: '', subject: '' }, daily: { date: '', 
 , quiz: false, claimed: [] } };
 type PT = { mode: 'pomodoro' | 'stopwatch'; running: boolean; base: number; since: number; pomMin?: number };
 type Panel = null | 'room' | 'ai' | 'shop' | 'settings' | 'quiz' | 'ntfy';
@@ -53,11 +48,7 @@ function pickNextInfiniteTask(existingTitles: string[], lang: string, seed: numb
 }
 
 function replenishCompletedTodos(prev
-  if ($expr -match 'replenishCompletedTodos') { return $m.Value }
-  return "todos: $expr"
 , next
-  if ($expr -match 'replenishCompletedTodos') { return $m.Value }
-  return "todos: $expr"
 , lang: string): Array<{ id: string; title: string; done: boolean }> {
   let newlyCompleted = 0;
   for (const item of nextTodos) {
@@ -183,8 +174,6 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
 
   const notify = useCallback((s: string) => { setToast(s); setTimeout(() => setToast(''), 2800); }, []);
   const daily = data.daily.date === today() ? data.daily : { date: today(), 
-  if ($expr -match 'replenishCompletedTodos') { return $m.Value }
-  return "todos: $expr"
 , quiz: false, claimed: [] as string[] };
   const ctx: AiCtx = { name: profile.name, age: profile.age, grade: profile.grade, curriculum: profile.curriculum, subject: data.session.subject, goal: data.session.goal, lang };
 
@@ -477,14 +466,10 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
     setData((d) => ({
       ...d,
       
-  if ($expr -match 'replenishCompletedTodos') { return $m.Value }
-  return "todos: $expr"
 , done: !x.done } : x)),
       daily: {
         ...(d.daily.date === today() ? d.daily : daily),
         
-  if ($expr -match 'replenishCompletedTodos') { return $m.Value }
-  return "todos: $expr"
 , (d.daily.date === today() ? d.daily.todos : 0) + (completing ? 1 : -1)),
       },
     }));
@@ -752,16 +737,12 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
                     <input type="checkbox" checked={t.done} onChange={() => toggleTodo(t.id)} />
                     <span className={t.done ? 'text-slate-500 line-through' : ''}>{t.text}</span>
                     <button className="ms-auto text-slate-500 hover:text-rose-300" onClick={() => setData((d) => ({ ...d, 
-  if ($expr -match 'replenishCompletedTodos') { return $m.Value }
-  return "todos: $expr"
 
                   </li>
                 ))}
                 {data.todos.length === 0 && <li className="text-sm text-slate-500">Nothing here yet. Add your first task.</li>}
               </ul>
               <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (todoIn.trim()) { setData((d) => ({ ...d, 
-  if ($expr -match 'replenishCompletedTodos') { return $m.Value }
-  return "todos: $expr"
 , { id: uid(), text: todoIn.trim(), done: false }] })); setTodoIn(''); } }}>
                 <input className="input" value={todoIn} onChange={(e) => setTodoIn(e.target.value)} placeholder="Task…" /><button className="btn-ghost">{T('add')}</button>
               </form>
