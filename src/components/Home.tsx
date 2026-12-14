@@ -1,6 +1,7 @@
 ﻿'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AiCtx, Member, Profile } from '@/lib/types';
+import { fileToDataUrl } from '@/lib/img';
 import { tr, type K, type Lang } from '@/lib/i18n';
 import { useLocal } from '@/lib/useLocal';
 import { useRoom } from '@/lib/useRoom';
@@ -26,6 +27,7 @@ const SHOP = [
   { id: '🔥', name: 'Streak flame', price: 50 }, { id: '🦉', name: 'Night owl', price: 80 },
   { id: '🚀', name: 'Rocket', price: 120 }, { id: '👑', name: 'Crown', price: 200 }, { id: '🧠', name: 'Big brain', price: 300 },
 ];
+const QUICK_AVATARS = ['emoji:🎓', 'emoji:🚀', 'emoji:🧠', 'emoji:⚡', 'emoji:🦉'];
 
 function computeCurrentSeconds(pt: PT, atMs: number): number {
   const delta = pt.running && pt.since > 0 ? Math.max(0, (atMs - pt.since) / 1000) : 0;
@@ -86,6 +88,7 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
   const [sqName, setSqName] = useState('');
   const [sqCode, setSqCode] = useState('');
   const doneRoom = useRef(0);
+  const avatarInputRef = useRef<HTMLInputElement>(null);
   const dataRef = useRef(data);
   const ptRef = useRef(pt);
   useEffect(() => { dataRef.current = data; });
@@ -172,6 +175,16 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
     notify(`+${m * 2} XP · +${m} 🪙`);
     if (dataRef.current.session.goal.trim()) { setQuizMin(m); setPanel('quiz'); }
   }, [setData, setProfile, notify]);
+
+  async function handleAvatarUpload(file: File) {
+    try {
+      const dataUrl = await fileToDataUrl(file, 256);
+      setProfile((p) => ({ ...p, avatar: dataUrl }));
+      notify(lang === 'ar' ? 'تم تحديث صورتك الشخصية' : 'Profile photo updated');
+    } catch {
+      notify(lang === 'ar' ? 'تعذّر قراءة الصورة' : 'Could not read image');
+    }
+  }
 
   // personal timer values
   const pv = computeCurrentSeconds(pt, now);
@@ -521,6 +534,35 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
           <div className="space-y-3">
             <p className="text-sm">Your Student Code: <button className="chip text-base text-cyan-300" onClick={() => { void navigator.clipboard.writeText(profile.code); notify('Code copied'); }}>{profile.code} 📋</button></p>
             <p className="text-xs text-slate-400">Use this code on any device to restore your profile.</p>
+            <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-white/5 p-3">
+              <Av src={profile.avatar} size={56} />
+              <div className="flex flex-1 flex-wrap items-center gap-2">
+                <button type="button" className="btn-jade text-xs" onClick={() => avatarInputRef.current?.click()}>
+                  🖼️ {lang === 'ar' ? 'تغيير الصورة من الجهاز' : 'Change Photo'}
+                </button>
+                <input
+                  ref={avatarInputRef}
+                  hidden
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) void handleAvatarUpload(f);
+                    e.currentTarget.value = '';
+                  }}
+                />
+                {QUICK_AVATARS.map((em) => (
+                  <button
+                    key={em}
+                    type="button"
+                    className={`rounded-full border px-2.5 py-1 text-xs transition ${profile.avatar === em ? 'border-emerald-400 bg-emerald-400/20 text-white' : 'border-white/10 bg-white/5 text-slate-200 hover:bg-white/10'}`}
+                    onClick={() => setProfile((p) => ({ ...p, avatar: em }))}
+                  >
+                    {em.replace('emoji:', '')}
+                  </button>
+                ))}
+              </div>
+            </div>
             <div className="grid gap-2 sm:grid-cols-2">
               <input className="input" value={profile.name} onChange={(e) => setProfile((p) => ({ ...p, name: e.target.value }))} placeholder={T('name')} />
               <input className="input" value={profile.grade} onChange={(e) => setProfile((p) => ({ ...p, grade: e.target.value }))} placeholder={T('grade')} />
