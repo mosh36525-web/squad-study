@@ -346,9 +346,9 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
   }, [pt, pomMin, persistTimerSnapshot]);
 
   useEffect(() => {
-    const onPageHide = () => persistTimerSnapshot(true);
+    const onPageHide = () => persistTimerSnapshot(false);
     const onVisibility = () => {
-      if (document.visibilityState === 'hidden') persistTimerSnapshot(true);
+      if (document.visibilityState === 'hidden') persistTimerSnapshot(false);
     };
     window.addEventListener('pagehide', onPageHide);
     window.addEventListener('beforeunload', onPageHide);
