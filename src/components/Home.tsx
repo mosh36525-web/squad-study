@@ -381,6 +381,27 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
     return () => clearInterval(i);
   }, [profile.squadId, online]);
 
+  const scheduleBreakAlerts = useCallback((minutes: number) => {
+    const safeMin = Math.max(1, Math.round(minutes));
+    void pushToPrivateChannel(
+      lang === "ar" ? `وقت البريك · ${safeMin} دقائق` : `Break Started · ${safeMin}m`,
+      lang === "ar"
+        ? `خد بريك ${safeMin} دقائق يا ${profile.name}؛ هيوصلك تنبيه أول ما يخلص حتى والموبايل مقفول.`
+        : `Take a ${safeMin}-minute break ${profile.name}; you will get an alert when it ends even if locked.`,
+      "high",
+      ["coffee", "alarm_clock"],
+    );
+    void pushToPrivateChannel(
+      lang === "ar" ? "البريك خلص · ارجع للمذاكرة" : "Break Over · Back to Study",
+      lang === "ar"
+        ? `البريك خلص يا ${profile.name}! وقت جولة التركيز الجديدة.`
+        : `Your ${safeMin}-minute break is over ${profile.name}! Time to focus.`,
+      "urgent",
+      ["alarm_clock", "books"],
+      `${safeMin}m`,
+    );
+  }, [pushToPrivateChannel, lang, profile.name]);
+
   const finish = useCallback((min: number) => {
     const m = Math.round(min);
     if (m < 1) return;
@@ -391,16 +412,9 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
       return { ...p, xp: p.xp + m * 2, coins: p.coins + m, streak, lastStudy: t };
     });
     notify(`+${m * 2} XP · +${m} 🪙`);
-    void pushToPrivateChannel(
-      lang === 'ar' ? 'إتمام جلسة مذاكرة · وقت البريك' : 'Session Complete · Break Time',
-      lang === 'ar'
-        ? `أحسنت يا ${profile.name}! أنهيت ${m} دقيقة تركيز؛ خذ بريك قصير الآن.`
-        : `Great job ${profile.name}! You finished ${m} minutes of focus; enjoy a short break.`,
-      'high',
-      ['tada', 'coffee'],
-    );
+    scheduleBreakAlerts(5);
     if (dataRef.current.session.goal.trim()) { setQuizMin(m); setPanel('quiz'); }
-  }, [setData, setProfile, notify, pushToPrivateChannel, lang, profile.name]);
+  }, [setData, setProfile, notify, pushToPrivateChannel, scheduleBreakAlerts, lang, profile.name]);
 
   async function handleAvatarUpload(file: File) {
     try {
