@@ -414,7 +414,7 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
     notify(`+${m * 2} XP · +${m} 🪙`);
     scheduleBreakAlerts(5);
     if (dataRef.current.session.goal.trim()) { setQuizMin(m); setPanel('quiz'); }
-  }, [setData, setProfile, notify, pushToPrivateChannel, scheduleBreakAlerts, lang, profile.name]);
+  }, [setData, setProfile, notify, scheduleBreakAlerts]);
 
   async function handleAvatarUpload(file: File) {
     try {
