@@ -164,6 +164,7 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
   const [sgIn, setSgIn] = useState('');
   const [sqName, setSqName] = useState('');
   const [sqCode, setSqCode] = useState('');
+  const [nudgeBusy, setNudgeBusy] = useState(false);
   const doneRoom = useRef(0);
   const breakEndedAlerted = useRef(0);
   const autoProvisionRan = useRef(false);
@@ -214,6 +215,43 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
   const ntfyWebUrl = `https://ntfy.sh/${encodeURIComponent(activePrivateTopic)}`;
   const ntfyAppUrl = `ntfy://ntfy.sh/${encodeURIComponent(activePrivateTopic)}`;
   const ntfyQrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(ntfyWebUrl)}`;
+
+  const nudgeSquad = useCallback(
+    async (customMessage?: string) => {
+      const targetSquad = (profile.squadId || sqCode || profile.code || '').trim();
+      if (!targetSquad) return false;
+      return sendSquadWebPush({
+        squadCode: targetSquad,
+        title: lang === 'ar' ? تنبيه من  · Squad Study : Nudge from  · Squad Study,
+        message:
+          customMessage ||
+          (lang === 'ar'
+            ? ${profile.name} بيناديكم ترجعوا لجلسة المذاكرة دلوقتي!
+            : ${profile.name} is nudging the squad back to focus!),
+        tag: squad-nudge-,
+        url: '/',
+        renotify: true,
+        requireInteraction: true,
+        excludeSelf: true,
+      });
+    },
+    [profile.squadId, sqCode, profile.code, profile.name, lang]
+  );
+
+  const handleNudgeSquad = useCallback(async () => {
+    if (nudgeBusy) return;
+    setNudgeBusy(true);
+    try {
+      const ok = await nudgeSquad();
+      notify(
+        ok
+          ? (lang === 'ar' ? 'تم إرسال تنبيه للسكواد ✅' : 'Squad nudge sent ✅')
+          : (lang === 'ar' ? 'لا يوجد أعضاء مشتركين أو تعذر الإرسال' : 'No subscribers or failed')
+      );
+    } finally {
+      setNudgeBusy(false);
+    }
+  }, [nudgeBusy, nudgeSquad, notify, lang]);
 
   const pushToPrivateChannel = useCallback(async (title: string, message: string, priority: 'default' | 'high' | 'urgent' = 'high', tags: string[] = ['bell'], delay?: string) => {
     const targetTopic = sanitizeNtfyTopic(ntfyTopic) || autoTopic;
@@ -684,6 +722,7 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
         {room.voice && <button className="btn-ghost" onClick={room.toggleMute}>{room.muted ? '🔇 Unmute' : '🎤 Mute'}</button>}
         <button className={room.hand ? 'btn-gold' : 'btn-ghost'} onClick={room.toggleHand}>✋ {T('hand')}</button>
         <button className="btn-ghost" onClick={() => { peers.forEach((p) => room.nudge(p.id)); notify(peers.length ? 'Nudge sent' : 'Nobody to nudge yet'); }}>👋 Nudge</button>
+        <button type="button" className="btn-gold min-h-[38px] px-3 text-xs" disabled={nudgeBusy} onClick={() => void handleNudgeSquad()}>{nudgeBusy ? (lang === 'ar' ? 'جاري...' : 'Sending...') : (lang === 'ar' ? '🔔 تنبيه السكواد' : '🔔 Nudge Squad')}</button>
       </div>
     </Card>
   );
@@ -735,7 +774,6 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
                 >
                   🔔
                 </button>
-                <button type="button" className="btn-ghost !px-2.5 !py-1.5 text-xs text-amber-300" onClick={() => void sendTestNtfyAlert()} title={lang === 'ar' ? 'رسالة تجربة' : 'Test Alert'}>🧪</button>
                 <button className="btn-ghost !px-2.5 !py-1.5" onClick={() => setLang(lang === 'en' ? 'ar' : 'en')}>{lang === 'en' ? 'ع' : 'EN'}</button>
                 <button onClick={() => setPanel('settings')} aria-label={T('settings')}><Av src={profile.avatar} size={34} /></button>
               </div>
@@ -750,7 +788,7 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
                     ? 'فعّل إشعارات البريك والمذاكرة على موبايلك مرة واحدة بنقرة واحدة!'
                     : 'Connect your private ntfy break & study alerts once in one tap!'}
                 </p>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     className="btn-jade !py-1.5 text-xs"
@@ -762,7 +800,6 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
                   >
                     📋 {lang === 'ar' ? 'نسخ كود القناة' : 'Copy Channel Code'}
                   </button>
-                  <button type="button" className="btn-gold shrink-0 !px-3 !py-1.5 text-xs" onClick={() => void sendTestNtfyAlert()}>🧪 {lang === 'ar' ? 'رسالة تجربة' : 'Test Alert'}</button>
                   <button type="button" className="btn-ghost !py-1.5 text-xs" onClick={() => setPanel('ntfy')}>
                     📱 QR
                   </button>
@@ -1071,4 +1108,5 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
     </div>
   );
 }
+
 
