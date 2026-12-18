@@ -507,7 +507,7 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
             {p.hand && <span title="Hand raised">✋</span>}{p.voice && <span className="text-emerald-300" title="In voice">🎙️</span>}
           </li>
         ))}
-        {peers.length === 0 && <li className="px-1 text-xs text-slate-500">Nobody else is here yet. Share the app link with your squad.</li>}
+        {peers.length === 0 && <li className="px-1 text-xs text-slate-500">{lang === 'ar' ? 'لا يوجد أحد هنا حالياً. شارك رابط التطبيق مع الشلة.' : 'Nobody else is here yet. Share the app link with your squad.'}</li>}
       </ul>
       <div className="flex flex-wrap items-center gap-2">
         <button className={room.voice ? 'btn-gold' : 'btn-jade'} onClick={async () => { const ok = await room.toggleVoice(); if (!ok) notify('Microphone blocked. Allow mic access in your browser.'); }}>{room.voice ? '📵 Leave' : '🎙️ Join voice'}</button>
