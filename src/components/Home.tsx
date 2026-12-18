@@ -216,27 +216,6 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
   const ntfyAppUrl = `ntfy://ntfy.sh/${encodeURIComponent(activePrivateTopic)}`;
   const ntfyQrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(ntfyWebUrl)}`;
 
-  const nudgeSquad = useCallback(
-    async (customMessage?: string) => {
-      const targetSquad = (profile.squadId || sqCode || profile.code || '').trim();
-      if (!targetSquad) return false;
-      return sendSquadWebPush({
-        squadCode: targetSquad,
-        title: lang === 'ar' ? `تنبيه من ${profile.name} · Squad Study` : `Nudge from ${profile.name} · Squad Study`,
-        message:
-          customMessage ||
-          (lang === 'ar'
-            ? `${profile.name} بيناديكم ترجعوا لجلسة المذاكرة دلوقتي!`
-            : `${profile.name} is nudging the squad back to focus!`),
-        tag: `squad-nudge-${targetSquad}`,
-        url: '/',
-        renotify: true,
-        requireInteraction: true,
-        excludeSelf: true,
-      });
-    },
-    [profile.squadId, sqCode, profile.code, profile.name, lang]
-  );
 
   const handleNudgeSquad = useCallback(async () => {
     if (nudgeBusy) return;
