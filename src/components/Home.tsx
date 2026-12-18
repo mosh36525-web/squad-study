@@ -174,7 +174,7 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
 
   const nudgeSquad = useCallback(
     async (customMessage?: string) => {
-      const targetSquad = (sqCode || profile.code || '').trim();
+      const targetSquad = (profile.squadId || sqCode || profile.code || '').trim();
       if (!targetSquad) return false;
       return sendSquadWebPush({
         squadCode: targetSquad,
@@ -191,7 +191,7 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
         excludeSelf: true,
       });
     },
-    [sqCode, profile.code, profile.name, lang]
+    [profile.squadId, sqCode, profile.code, profile.name, lang]
   );
   const avatarInputRef = useRef<HTMLInputElement>(null);
   const reminderTimeoutRef = useRef<number | null>(null);
@@ -222,13 +222,13 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
       if (!targetSquad) return false;
       return sendSquadWebPush({
         squadCode: targetSquad,
-        title: lang === 'ar' ? تنبيه من  · Squad Study : Nudge from  · Squad Study,
+        title: lang === 'ar' ? `تنبيه من ${profile.name} · Squad Study` : `Nudge from ${profile.name} · Squad Study`,
         message:
           customMessage ||
           (lang === 'ar'
-            ? ${profile.name} بيناديكم ترجعوا لجلسة المذاكرة دلوقتي!
-            : ${profile.name} is nudging the squad back to focus!),
-        tag: squad-nudge-,
+            ? `${profile.name} بيناديكم ترجعوا لجلسة المذاكرة دلوقتي!`
+            : `${profile.name} is nudging the squad back to focus!`),
+        tag: `squad-nudge-${targetSquad}`,
         url: '/',
         renotify: true,
         requireInteraction: true,
@@ -1108,5 +1108,6 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
     </div>
   );
 }
+
 
 
