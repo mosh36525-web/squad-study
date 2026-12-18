@@ -143,6 +143,51 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
   const activeNoteKey = data.session.subject || profile.subjects[0] || 'general';
   const activeNote = notes[activeNoteKey] || '';
   const setActiveNote = (val: string) => setNotes((prev) => ({ ...prev, [activeNoteKey]: val }));
+  type StudyMistake = { id: string; subject: string; prompt: string; reason: string; reps: number; nextReview: number };
+  const [mistakes, setMistakes] = useLocal<StudyMistake[]>('squad.mistakes.' + profile.code, []);
+  const [mistakePrompt, setMistakePrompt] = useState('');
+  const [mistakeReason, setMistakeReason] = useState('concept');
+  const [mistakeDueOnly, setMistakeDueOnly] = useState(true);
+
+  const addMistake = () => {
+    const prompt = mistakePrompt.trim();
+    if (!prompt) return;
+    const subject = (data.session.subject || profile.subjects[0] || 'general').trim();
+    const item: StudyMistake = {
+      id: String(Date.now()) + '-' + Math.random().toString(36).slice(2, 6),
+      subject,
+      prompt,
+      reason: mistakeReason,
+      reps: 0,
+      nextReview: Date.now(),
+    };
+    setMistakes((prev) => [item, ...prev]);
+    setMistakePrompt('');
+  };
+
+  const reviewMistake = (id: string) => {
+    const intervals = [1, 3, 7, 14];
+    setMistakes((prev) => prev.map((m) => {
+      if (m.id !== id) return m;
+      const days = intervals[Math.min(m.reps, intervals.length - 1)];
+      return { ...m, reps: m.reps + 1, nextReview: Date.now() + days * 86400000 };
+    }));
+  };
+
+  const deleteMistake = (id: string) => {
+    setMistakes((prev) => prev.filter((m) => m.id !== id));
+  };
+
+  const focusMistake = (m: StudyMistake) => {
+    setData((d) => ({
+      ...d,
+      session: { ...d.session, subject: m.subject || d.session.subject, goal: m.prompt },
+    }));
+    notify((lang === 'ar' ? 'مراجعة: ' : 'Reviewing: ') + m.prompt);
+  };
+
+  const nowTs = Date.now();
+  const dueMistakes = mistakes.filter((m) => !mistakeDueOnly || m.nextReview <= nowTs);
   const [taskTitle, setTaskTitle] = useState('');
   const [taskSubject, setTaskSubject] = useState('');
   const [taskFilter, setTaskFilter] = useState<'all' | 'open' | 'done'>('open');
@@ -707,6 +752,53 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
                   <div className="flex justify-end">
                     <button type="button" className="btn-ghost !py-1 text-xs" onClick={() => setPanel('ai')}>✨ {T('ai')}</button>
                   </div>
+                </div>
+              </Card>
+              <Card title={lang === 'ar' ? 'بنك الأخطاء والمراجعة' : 'Mistake Bank'} icon="🧠" id="mistakes">
+                <div className="space-y-2.5">
+                  <div className="flex gap-2">
+                    <input
+                      className="input flex-1"
+                      value={mistakePrompt}
+                      onChange={(e) => setMistakePrompt(e.target.value)}
+                      onKeyDown={(e) => { if (e.key === 'Enter') addMistake(); }}
+                      placeholder={lang === 'ar' ? 'سؤال غلط أو قاعدة محتاجة مراجعة…' : 'Missed question or rule to review…'}
+                    />
+                    <select className="input w-28" value={mistakeReason} onChange={(e) => setMistakeReason(e.target.value)}>
+                      <option value="concept" className="bg-ink-2">{lang === 'ar' ? 'فهم' : 'Concept'}</option>
+                      <option value="rush" className="bg-ink-2">{lang === 'ar' ? 'تسرع' : 'Rush'}</option>
+                      <option value="formula" className="bg-ink-2">{lang === 'ar' ? 'قانون' : 'Formula'}</option>
+                    </select>
+                    <button type="button" className="btn-jade" onClick={addMistake}>+</button>
+                  </div>
+                  <div className="flex items-center justify-between text-xs text-slate-400">
+                    <button type="button" className={mistakeDueOnly ? 'chip !border-amber-400/50 text-amber-300' : 'chip'} onClick={() => setMistakeDueOnly((v) => !v)}>
+                      {lang === 'ar' ? (mistakeDueOnly ? 'مستحق للمراجعة' : 'عرض الكل') : (mistakeDueOnly ? 'Due only' : 'Show all')}
+                    </button>
+                    <span>{dueMistakes.length}/{mistakes.length}</span>
+                  </div>
+                  <ul className="max-h-52 space-y-1.5 overflow-y-auto">
+                    {dueMistakes.length === 0 ? (
+                      <li className="rounded-xl bg-white/5 px-3 py-2 text-xs text-slate-400">
+                        {lang === 'ar' ? 'لا توجد أخطاء مستحقة للمراجعة حالياً.' : 'No mistakes due right now.'}
+                      </li>
+                    ) : dueMistakes.map((m) => (
+                      <li key={m.id} className="space-y-1 rounded-xl bg-white/5 px-3 py-2 text-sm">
+                        <div className="flex items-start justify-between gap-2">
+                          <span className="font-medium">{m.prompt}</span>
+                          <span className="shrink-0 rounded-md bg-white/10 px-1.5 py-0.5 text-[10px] text-amber-200">{m.reason}</span>
+                        </div>
+                        <div className="flex items-center justify-between text-[11px] text-slate-400">
+                          <span>{m.subject || 'general'} · #{m.reps}</span>
+                          <div className="flex gap-1">
+                            <button type="button" className="chip !py-0.5" onClick={() => focusMistake(m)}>{lang === 'ar' ? 'ذاكرها' : 'Focus'}</button>
+                            <button type="button" className="chip !py-0.5 text-emerald-300" onClick={() => reviewMistake(m.id)}>✓</button>
+                            <button type="button" className="chip !py-0.5 text-rose-300" onClick={() => deleteMistake(m.id)}>×</button>
+                          </div>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
               </Card>
               <Card title={T('stats')} icon="??" id="stats" className="md:col-span-2 xl:col-span-1">
