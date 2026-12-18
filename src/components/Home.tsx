@@ -487,11 +487,11 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
         </div>
       </div>
       <div className="mt-5 grid gap-2 sm:grid-cols-3">
-        <select className="input" value={data.session.subject} onChange={(e) => setData((d) => ({ ...d, session: { ...d.session, subject: e.target.value } }))}>
+        <select dir={lang === 'ar' ? 'rtl' : 'ltr'} className="input" value={data.session.subject} onChange={(e) => setData((d) => ({ ...d, session: { ...d.session, subject: e.target.value } }))}>
           <option value="" className="bg-ink-2">Subject</option>
           {profile.subjects.map((x) => <option key={x} value={x} className="bg-ink-2">{x}</option>)}
         </select>
-        <input className="input sm:col-span-2" value={data.session.goal} placeholder={`${T('goal')}: e.g. finish chapter 4 exercises`} onChange={(e) => setData((d) => ({ ...d, session: { ...d.session, goal: e.target.value } }))} />
+        <input dir={lang === 'ar' ? 'rtl' : 'ltr'} className="input sm:col-span-2 text-start" value={data.session.goal} placeholder={lang === 'ar' ? 'هدف الجلسة: مثال إنهاء تمارين الفصل الرابع' : `${T('goal')}: e.g. finish chapter 4 exercises`} onChange={(e) => setData((d) => ({ ...d, session: { ...d.session, goal: e.target.value } }))} />
       </div>
     </Card>
   );
@@ -509,7 +509,7 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
         ))}
         {peers.length === 0 && <li className="px-1 text-xs text-slate-500">Nobody else is here yet. Share the app link with your squad.</li>}
       </ul>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <button className={room.voice ? 'btn-gold' : 'btn-jade'} onClick={async () => { const ok = await room.toggleVoice(); if (!ok) notify('Microphone blocked. Allow mic access in your browser.'); }}>{room.voice ? '📵 Leave' : '🎙️ Join voice'}</button>
         {room.voice && <button className="btn-ghost" onClick={room.toggleMute}>{room.muted ? '🔇 Unmute' : '🎤 Mute'}</button>}
         <button className={room.hand ? 'btn-gold' : 'btn-ghost'} onClick={room.toggleHand}>✋ {T('hand')}</button>
@@ -695,7 +695,7 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
               <input className="input" value={profile.curriculum} onChange={(e) => setProfile((p) => ({ ...p, curriculum: e.target.value }))} placeholder={T('curriculum')} />
               <input className="input" value={profile.subjects.join(', ')} onChange={(e) => setProfile((p) => ({ ...p, subjects: e.target.value.split(',').map((s) => s.trimStart()) }))} placeholder={T('subjects')} />
             </div>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <button className="btn-ghost" onClick={() => setLang(lang === 'en' ? 'ar' : 'en')}>🌐 {T('language')}: {lang === 'en' ? 'English' : 'العربية'}</button>
               <button className="btn-ghost" onClick={onSignOut}>{T('switchAcc')}</button>
             </div>
