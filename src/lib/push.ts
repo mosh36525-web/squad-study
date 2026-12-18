@@ -119,3 +119,69 @@ export async function sendLocalWebPush(input: {
     return false;
   }
 }
+
+export async function syncPushSubscription(params: {
+  userCode?: string;
+  squadCode?: string;
+}): Promise<boolean> {
+  if (typeof window === 'undefined') return false;
+  try {
+    const raw = window.localStorage.getItem('squad_push_sub_v1');
+    if (!raw) return false;
+    const subscription = JSON.parse(raw);
+    if (!subscription?.endpoint) return false;
+
+    const isStandalone =
+      window.matchMedia?.('(display-mode: standalone)').matches ||
+      (window.navigator as Navigator & { standalone?: boolean }).standalone === true;
+    const platform = /iphone|ipad|ipod/i.test(navigator.userAgent)
+      ? isStandalone ? 'ios-pwa' : 'ios-safari'
+      : /android/i.test(navigator.userAgent)
+        ? 'android'
+        : 'desktop';
+
+    const res = await fetch('/api/push/subscribe', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        subscription,
+        userCode: params.userCode || '',
+        squadCode: params.squadCode || '',
+        platform,
+      }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function sendSquadWebPush(input: {
+  squadCode: string;
+  title: string;
+  message: string;
+  tag?: string;
+  url?: string;
+  endAt?: number | null;
+  renotify?: boolean;
+  requireInteraction?: boolean;
+  excludeSelf?: boolean;
+}): Promise<boolean> {
+  if (typeof window === 'undefined' || !input.squadCode) return false;
+  try {
+    let excludeEndpoint = '';
+    if (input.excludeSelf) {
+      const raw = window.localStorage.getItem('squad_push_sub_v1');
+      if (raw) excludeEndpoint = JSON.parse(raw)?.endpoint || '';
+    }
+
+    const res = await fetch('/api/push/squad', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...input, excludeEndpoint }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}

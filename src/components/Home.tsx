@@ -6,7 +6,7 @@ import { sendNtfyNotification, sanitizeNtfyTopic } from '@/lib/ntfy';
 import { tr, type K, type Lang } from '@/lib/i18n';
 import { useLocal } from '@/lib/useLocal';
 import { useRoom } from '@/lib/useRoom';
-import { sendLocalWebPush } from '@/lib/push';
+import { sendLocalWebPush, sendSquadWebPush, syncPushSubscription } from '@/lib/push';
 import { SOUNDS, useAmbient } from '@/lib/ambient';
 import { createSquad, getSquad, members as fetchMembers, pushProfile } from '@/lib/db';
 import { supabase } from '@/lib/supabase';
@@ -167,6 +167,31 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
   const doneRoom = useRef(0);
   const breakEndedAlerted = useRef(0);
   const autoProvisionRan = useRef(false);
+  useEffect(() => {
+    void syncPushSubscription({ userCode: profile.code, squadCode: sqCode || profile.code });
+  }, [profile.code, sqCode]);
+
+  const nudgeSquad = useCallback(
+    async (customMessage?: string) => {
+      const targetSquad = (sqCode || profile.code || '').trim();
+      if (!targetSquad) return false;
+      return sendSquadWebPush({
+        squadCode: targetSquad,
+        title: lang === 'ar' ? `تنبيه من ${profile.name} · Squad Study` : `Nudge from ${profile.name} · Squad Study`,
+        message:
+          customMessage ||
+          (lang === 'ar'
+            ? `${profile.name} بيناديكم ترجعوا لجلسة المذاكرة دلوقتي!`
+            : `${profile.name} is nudging the squad back to focus!`),
+        tag: `squad-nudge-${targetSquad}`,
+        url: '/',
+        renotify: true,
+        requireInteraction: true,
+        excludeSelf: true,
+      });
+    },
+    [sqCode, profile.code, profile.name, lang]
+  );
   const avatarInputRef = useRef<HTMLInputElement>(null);
   const reminderTimeoutRef = useRef<number | null>(null);
   const dataRef = useRef(data);
@@ -1046,3 +1071,4 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
     </div>
   );
 }
+
