@@ -1,9 +1,20 @@
-import type { Metadata, Viewport } from 'next';
+﻿import type { Metadata, Viewport } from 'next';
 import './globals.css';
 
 export const metadata: Metadata = {
   title: 'Squad Study',
   description: 'Co-op study rooms, synced timers, squads and an AI study companion.',
+  manifest: '/manifest.webmanifest',
+  icons: {
+    icon: '/icon.png',
+    shortcut: '/icon.png',
+    apple: '/icon.png',
+  },
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'black-translucent',
+    title: 'Squad Study',
+  },
 };
 export const viewport: Viewport = { themeColor: '#070B14', width: 'device-width', initialScale: 1 };
 
