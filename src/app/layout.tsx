@@ -1,6 +1,7 @@
 ﻿import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import { PushAutoPrompt } from '@/components/PushAutoPrompt';
+import { PushControls } from '@/components/PushControls';
 
 export const metadata: Metadata = {
   title: 'Squad Study',
@@ -24,6 +25,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="ar" dir="rtl">
       <body>
         {children}
+        <div className="fixed bottom-4 left-4 z-40 max-w-xs">
+          <PushControls lang="ar" />
+        </div>
         <PushAutoPrompt lang="ar" />
       </body>
     </html>
