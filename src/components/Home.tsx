@@ -546,7 +546,17 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
         </>
       )}
 
-      <main className="mx-auto w-full max-w-7xl space-y-4 p-3 sm:p-5">
+                  <header className="flex items-center gap-2 rounded-2xl border border-white/[.07] bg-white/[.03] px-3 py-2">
+              <button type="button" className="btn-ghost !px-2.5" onClick={() => setMenu(true)} aria-label="Menu">☰</button>
+              <img src="/icon.png?v=2" alt="Squad Study" className="h-8 w-8 rounded-xl object-cover border border-white/10" />
+              <span className="hidden font-bold tracking-tight sm:inline">Squad Study</span>
+              <div className="ms-auto flex items-center gap-1.5 sm:gap-2">
+                <span className="chip text-amber-300">🔥 {streak}<span className="hidden sm:inline">&nbsp;{T('streak')}</span></span>
+                <button type="button" onClick={() => setPanel('settings')} aria-label={T('settings')}><Av src={profile.avatar} size={34} /></button>
+              </div>
+            </header>
+            {!online && <p className="rounded-xl border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-sm text-amber-200">📡 {T('offline')}</p>}
+            <main className="mx-auto w-full max-w-7xl space-y-4 p-3 sm:p-5">
         {zen ? (
           <div className="grid min-h-[80vh] place-items-center">{timerCard}</div>
         ) : (
