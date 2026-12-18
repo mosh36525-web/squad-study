@@ -137,6 +137,50 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
 }) {
   const T = (k: K) => tr(lang, k);
   const [data, setData] = useLocal<Data>('squad.data.' + profile.code, INIT);
+  type StudyTask = { id: string; title: string; subject: string; done: boolean };
+  const [tasks, setTasks] = useLocal<StudyTask[]>('squad.tasks.' + profile.code, []);
+  const [taskTitle, setTaskTitle] = useState('');
+  const [taskSubject, setTaskSubject] = useState('');
+  const [taskFilter, setTaskFilter] = useState<'all' | 'open' | 'done'>('open');
+
+  const addTask = () => {
+    const title = taskTitle.trim();
+    if (!title) return;
+    const subject = (taskSubject || data.session.subject || profile.subjects[0] || '').trim();
+    const item: StudyTask = {
+      id: String(Date.now()) + '-' + Math.random().toString(36).slice(2, 6),
+      title,
+      subject,
+      done: false,
+    };
+    setTasks((prev) => [item, ...prev]);
+    setTaskTitle('');
+  };
+
+  const toggleTask = (id: string) => {
+    setTasks((prev) => prev.map((t) => (t.id === id ? { ...t, done: !t.done } : t)));
+  };
+
+  const deleteTask = (id: string) => {
+    setTasks((prev) => prev.filter((t) => t.id !== id));
+  };
+
+  const startTask = (t: StudyTask) => {
+    setData((d) => ({
+      ...d,
+      session: {
+        ...d.session,
+        subject: t.subject || d.session.subject,
+        goal: t.title,
+      },
+    }));
+    notify((lang === 'ar' ? 'بدأنا: ' : 'Focused on: ') + t.title);
+  };
+
+  const filteredTasks = tasks.filter((t) =>
+    taskFilter === 'open' ? !t.done : taskFilter === 'done' ? t.done : true
+  );
+  const doneCount = tasks.filter((t) => t.done).length;
   const room = useRoom(profile);
   const amb = useAmbient();
   const [panel, setPanel] = useState<Panel>(null);
@@ -586,6 +630,59 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
                       <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-gradient-to-r from-amber-400 to-emerald-400" style={{ width: `${Math.min(100, (q.val / q.goal) * 100)}%` }} /></div>
                     </div>
                   ))}
+                </div>
+              </Card>
+              <Card title={lang === 'ar' ? 'قائمة المهام' : 'Task Queue'} icon="✅" id="tasks">
+                <div className="space-y-2.5">
+                  <div className="flex gap-2">
+                    <input
+                      className="input flex-1"
+                      value={taskTitle}
+                      onChange={(e) => setTaskTitle(e.target.value)}
+                      onKeyDown={(e) => { if (e.key === 'Enter') addTask(); }}
+                      placeholder={lang === 'ar' ? 'أضف مهمة مذاكرة…' : 'Add a study task…'}
+                    />
+                    <select
+                      className="input w-28"
+                      value={taskSubject || data.session.subject}
+                      onChange={(e) => setTaskSubject(e.target.value)}
+                    >
+                      <option value="" className="bg-ink-2">{lang === 'ar' ? 'مادة' : 'Subject'}</option>
+                      {profile.subjects.map((x) => <option key={x} value={x} className="bg-ink-2">{x}</option>)}
+                    </select>
+                    <button type="button" className="btn-jade" onClick={addTask}>+</button>
+                  </div>
+                  <div className="flex items-center justify-between text-xs text-slate-400">
+                    <div className="flex gap-1">
+                      <button type="button" className={taskFilter === 'open' ? 'chip !border-emerald-400/50 text-emerald-300' : 'chip'} onClick={() => setTaskFilter('open')}>{lang === 'ar' ? 'المتبقية' : 'Open'}</button>
+                      <button type="button" className={taskFilter === 'done' ? 'chip !border-emerald-400/50 text-emerald-300' : 'chip'} onClick={() => setTaskFilter('done')}>{lang === 'ar' ? 'المنجزة' : 'Done'}</button>
+                      <button type="button" className={taskFilter === 'all' ? 'chip !border-emerald-400/50 text-emerald-300' : 'chip'} onClick={() => setTaskFilter('all')}>{lang === 'ar' ? 'الكل' : 'All'}</button>
+                    </div>
+                    <span>{doneCount}/{tasks.length}</span>
+                  </div>
+                  <ul className="max-h-52 space-y-1.5 overflow-y-auto">
+                    {filteredTasks.length === 0 ? (
+                      <li className="rounded-xl bg-white/5 px-3 py-2 text-xs text-slate-400">
+                        {lang === 'ar' ? 'لا توجد مهام في هذا التبويب.' : 'No tasks in this view.'}
+                      </li>
+                    ) : filteredTasks.map((t) => (
+                      <li key={t.id} className="flex items-center justify-between gap-2 rounded-xl bg-white/5 px-3 py-1.5 text-sm">
+                        <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2">
+                          <input type="checkbox" checked={t.done} onChange={() => toggleTask(t.id)} className="accent-emerald-400" />
+                          <span className={t.done ? 'truncate text-slate-500 line-through' : 'truncate'}>{t.title}</span>
+                          {t.subject && <span className="shrink-0 rounded-md bg-white/10 px-1.5 py-0.5 text-[10px] text-cyan-200">{t.subject}</span>}
+                        </label>
+                        <div className="flex shrink-0 items-center gap-1">
+                          {!t.done && (
+                            <button type="button" className="chip !py-0.5 text-[11px]" onClick={() => startTask(t)}>
+                              {lang === 'ar' ? 'ابدأ' : 'Focus'}
+                            </button>
+                          )}
+                          <button type="button" className="chip !py-0.5 text-[11px] text-rose-300" onClick={() => deleteTask(t.id)}>×</button>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
               </Card>
               <Card title={T('stats')} icon="??" id="stats" className="md:col-span-2 xl:col-span-1">
