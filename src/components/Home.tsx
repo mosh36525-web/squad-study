@@ -6,6 +6,7 @@ import { sendNtfyNotification, sanitizeNtfyTopic } from '@/lib/ntfy';
 import { tr, type K, type Lang } from '@/lib/i18n';
 import { useLocal } from '@/lib/useLocal';
 import { useRoom } from '@/lib/useRoom';
+import { sendLocalWebPush } from '@/lib/push';
 import { SOUNDS, useAmbient } from '@/lib/ambient';
 import { createSquad, getSquad, members as fetchMembers, pushProfile } from '@/lib/db';
 import { supabase } from '@/lib/supabase';
