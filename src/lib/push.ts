@@ -92,3 +92,30 @@ export async function sendTestWebPush(params: {
   }
   return { ok: true };
 }
+
+export async function sendLocalWebPush(input: {
+  title: string;
+  message: string;
+  tag?: string;
+  url?: string;
+  endAt?: number | null;
+  renotify?: boolean;
+  requireInteraction?: boolean;
+}): Promise<boolean> {
+  if (typeof window === 'undefined') return false;
+  try {
+    const raw = window.localStorage.getItem('squad_push_sub_v1');
+    if (!raw) return false;
+    const subscription = JSON.parse(raw);
+    if (!subscription?.endpoint) return false;
+
+    const res = await fetch('/api/push/send', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ subscription, ...input }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
