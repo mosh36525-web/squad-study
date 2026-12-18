@@ -136,7 +136,6 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
   profile: Profile; setProfile: (f: (p: Profile) => Profile) => void; lang: Lang; setLang: (l: Lang) => void; onSignOut: () => void;
 }) {
   const T = (k: K) => tr(lang, k);
-  const autoTopic = defaultPrivateTopic(profile.code);
   const [data, setData] = useLocal<Data>('squad.data.' + profile.code, INIT);
   const room = useRoom(profile);
   const amb = useAmbient();
@@ -192,9 +191,6 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
   const ptRef = useRef(pt);
   useEffect(() => { dataRef.current = data; });
   useEffect(() => { ptRef.current = pt; });
-  useEffect(() => () => {
-    if (reminderTimeoutRef.current !== null) window.clearTimeout(reminderTimeoutRef.current);
-  }, []);
 
   const notify = useCallback((s: string) => { setToast(s); setTimeout(() => setToast(''), 2800); }, []);
   const daily = data.daily.date === today() ? data.daily : { date: today(), todos: 0, quiz: false, claimed: [] as string[] };
@@ -216,13 +212,6 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
       setNudgeBusy(false);
     }
   }, [nudgeBusy, nudgeSquad, notify, lang]);
-
-  const pushToPrivateChannel = useCallback(async (title: string, message: string, priority: 'default' | 'high' | 'urgent' = 'high', tags: string[] = ['bell'], delay?: string) => {
-    return sentWebPush;
-
-
-
-
 
 
   const persistTimerSnapshot = useCallback((pauseIfRunning = false) => {
@@ -292,24 +281,8 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
 
   const scheduleBreakAlerts = useCallback((minutes: number) => {
     const safeMin = Math.max(1, Math.round(minutes));
-    void pushToPrivateChannel(
-      lang === "ar" ? `وقت البريك · ${safeMin} دقائق` : `Break Started · ${safeMin}m`,
-      lang === "ar"
-        ? `خد بريك ${safeMin} دقائق يا ${profile.name}؛ هيوصلك تنبيه أول ما يخلص حتى والموبايل مقفول.`
-        : `Take a ${safeMin}-minute break ${profile.name}; you will get an alert when it ends even if locked.`,
-      "high",
-      ["coffee", "alarm_clock"],
-    );
-    void pushToPrivateChannel(
-      lang === "ar" ? "البريك خلص · ارجع للمذاكرة" : "Break Over · Back to Study",
-      lang === "ar"
-        ? `البريك خلص يا ${profile.name}! وقت جولة التركيز الجديدة.`
-        : `Your ${safeMin}-minute break is over ${profile.name}! Time to focus.`,
-      "urgent",
-      ["alarm_clock", "books"],
-      `${safeMin}m`,
-    );
-  }, [pushToPrivateChannel, lang, profile.name]);
+    void safeMin;
+  }, []);
 
   const finish = useCallback((min: number) => {
     const m = Math.round(min);
@@ -353,14 +326,6 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
         notify('Break is over. Back to it!');
         if (breakEndedAlerted.current !== room.timer.startedAt) {
           breakEndedAlerted.current = room.timer.startedAt;
-          void pushToPrivateChannel(
-            lang === 'ar' ? 'البريك خلص · ارجع للمذاكرة' : 'Break Over · Back to Study',
-            lang === 'ar'
-              ? `البريك خلص يا ${profile.name}! جهّز نفسك وارجع لجلسة التركيز.`
-              : `Your break is over ${profile.name}! Time to get back to studying.`,
-            'urgent',
-            ['alarm_clock', 'books'],
-          );
         }
       }
     }
@@ -506,23 +471,6 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
                 className="btn-gold"
                 onClick={() => {
                   room.startTimer(5, 'break');
-                  void pushToPrivateChannel(
-                    lang === 'ar' ? 'وقت البريك · 5 دقائق' : 'Break Started · 5m',
-                    lang === 'ar'
-                      ? `خذ بريك لمدة 5 دقائق يا ${profile.name}؛ هيوصلك تنبيه أول ما البريك يخلص حتى لو قافل الموبايل.`
-                      : `Take a 5-minute break ${profile.name}; you will get an alert when it ends even if locked.`,
-                    'default',
-                    ['coffee', 'hourglass'],
-                  );
-                  void pushToPrivateChannel(
-                    lang === 'ar' ? 'البريك خلص · ارجع للمذاكرة' : 'Break Over · Back to Study',
-                    lang === 'ar'
-                      ? `البريك خلص يا ${profile.name}! ارجع لجلسة التركيز الآن.`
-                      : `Your 5-minute break is over ${profile.name}! Time to focus.`,
-                    'urgent',
-                    ['alarm_clock', 'books'],
-                    '5m',
-                  );
                 }}
               >
                 5m break
@@ -603,141 +551,55 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
           <div className="grid min-h-[80vh] place-items-center">{timerCard}</div>
         ) : (
           <>
-            <header className="flex items-center gap-2 rounded-2xl border border-white/[.07] bg-white/[.03] px-3 py-2">
-              <button className="btn-ghost !px-2.5" onClick={() => setMenu(true)} aria-label="Menu">☰</button>
-              <img src="/icon.png?v=2" alt="Squad Study" className="h-8 w-8 rounded-xl object-cover border border-white/10" />
-              <span className="hidden font-bold tracking-tight sm:inline">Squad Study</span>
-              <div className="ms-auto flex items-center gap-1.5 sm:gap-2">
-                <span className="chip text-amber-300">🔥 {streak}<span className="hidden sm:inline">&nbsp;{T('streak')}</span></span>
-                <span className="chip text-amber-200">🪙 {profile.coins}</span>
-                <span className="chip text-emerald-300">⚡ {profile.xp} XP</span>
-                <button
-                >
-                  🔔
-                </button>
-                <button className="btn-ghost !px-2.5 !py-1.5" onClick={() => setLang(lang === 'en' ? 'ar' : 'en')}>{lang === 'en' ? 'ع' : 'EN'}</button>
-                <button onClick={() => setPanel('settings')} aria-label={T('settings')}><Av src={profile.avatar} size={34} /></button>
-              </div>
-            </header>
-            {!online && <p className="rounded-xl border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-sm text-amber-200">📴 {T('offline')}</p>}
-
-
-            <div className="flex items-center gap-3 rounded-2xl border border-emerald-400/20 bg-gradient-to-r from-emerald-400/10 via-teal-400/5 to-transparent px-4 py-3">
-              <span className="relative flex h-2.5 w-2.5"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" /><span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-400" /></span>
-              <p className="min-w-0 flex-1 truncate text-sm">{peers.length + 1} in the room · {room.timer ? (room.timer.kind === 'focus' ? 'focus session running' : 'on a break') : 'no session running'}</p>
-              <button className="btn-jade" onClick={() => setPanel('room')}>{T('room')}</button>
-            </div>
+            {!online && <p className="rounded-xl border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-sm text-amber-200">?? {T('offline')}</p>}
             <div className="grid gap-4 lg:grid-cols-12">
               <div className="order-2 lg:order-1 lg:col-span-7 lg:row-span-2">{timerCard}</div>
               <div className="order-1 lg:order-2 lg:col-span-5">{liveCard}</div>
-              <div className="order-3 grid gap-4 sm:grid-cols-2 lg:col-span-5 lg:grid-cols-1 xl:grid-cols-2">
-                <Card title="مهام سريعة" icon="✅" className="h-full" right={<span className="chip">+{TASK_COINS} 🪙</span>}>
-              <ul className="mb-2 space-y-1.5">
-                {data.todos.map((t) => (
-                  <li key={t.id} className="flex items-center gap-2 text-sm">
-                    <input type="checkbox" checked={t.done} onChange={() => toggleTodo(t.id)} />
-                    <span className={t.done ? 'text-slate-500 line-through' : ''}>{t.text}</span>
-                    <button className="ms-auto text-slate-500 hover:text-rose-300" onClick={() => setData((d) => ({ ...d, todos: d.todos.filter((x) => x.id !== t.id) }))}>✕</button>
-                  </li>
-                ))}
-                {data.todos.length === 0 && <li className="text-sm text-slate-500">Nothing here yet. Add your first task.</li>}
-              </ul>
-              <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (todoIn.trim()) { setData((d) => ({ ...d, todos: [...d.todos, { id: uid(), text: todoIn.trim(), done: false }] })); setTodoIn(''); } }}>
-                <input className="input" value={todoIn} onChange={(e) => setTodoIn(e.target.value)} placeholder="Task…" /><button className="btn-ghost">{T('add')}</button>
-              </form>
-            </Card>
-            <Card title="الأهداف المشتركة" icon="🤝" className="h-full" right={<span className="chip">Shared goals</span>}>
-
-              <ul className="mb-2 space-y-1">
-                {room.goals.map((g) => (
-                  <li key={g.id} className="flex items-center gap-2 text-sm">
-                    <input type="checkbox" checked={g.done} onChange={() => room.setGoals(room.goals.map((x) => (x.id === g.id ? { ...x, done: !x.done } : x)))} />
-                    <span className={g.done ? 'text-slate-500 line-through' : ''}>{g.text}</span><span className="chip ms-auto">{g.by}</span>
-                  </li>
-                ))}
-              </ul>
-              <form className="mb-3 flex gap-2" onSubmit={(e) => { e.preventDefault(); if (sgIn.trim()) { room.setGoals([...room.goals, { id: uid(), text: sgIn.trim(), by: profile.name, done: false }]); setSgIn(''); } }}>
-                <input className="input" value={sgIn} onChange={(e) => setSgIn(e.target.value)} placeholder="Squad goal…" /><button className="btn-ghost">{T('add')}</button>
-              </form>
-              </Card>
-              </div>
             </div>
             <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-              <Card title={T('personal')} icon="🧭">
-              <ul className="mb-2 space-y-1">
-                {data.goals.map((g) => (
-                  <li key={g.id} className="flex items-center gap-2 text-sm">
-                    <input type="checkbox" checked={g.done} onChange={() => setData((d) => ({ ...d, goals: d.goals.map((x) => (x.id === g.id ? { ...x, done: !x.done } : x)) }))} />
-                    <span className={g.done ? 'text-slate-500 line-through' : ''}>{g.text}</span>
-                  </li>
-                ))}
-              </ul>
-              <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (goalIn.trim()) { setData((d) => ({ ...d, goals: [...d.goals, { id: uid(), text: goalIn.trim(), done: false }] })); setGoalIn(''); } }}>
-                <input className="input" value={goalIn} onChange={(e) => setGoalIn(e.target.value)} placeholder="My goal…" /><button className="btn-ghost">{T('add')}</button>
-              </form>
-            </Card>
-            <Card title={T('sounds')} icon="🎧">
-              <div className="space-y-3">
-                {SOUNDS.map((s) => (
-                  <label key={s.id} className="flex items-center gap-3 text-sm">
-                    <span className="w-28 shrink-0">{s.icon} {s.label}</span>
-                    <input type="range" min={0} max={1} step={0.05} value={amb.vol[s.id] ?? 0} onChange={(e) => amb.set(s.id, Number(e.target.value))} className="w-full accent-cyan-400" />
-                  </label>
-                ))}
-              </div>
-            </Card>
-            <Card title={T('squad')} icon="🤝" id="squad">
-              {!profile.squadId ? (
-                <div className="space-y-2">
-                  <div className="flex gap-2"><input className="input" value={sqName} onChange={(e) => setSqName(e.target.value)} placeholder="New squad name" /><button className="btn-jade" onClick={() => void doCreateSquad()}>{T('create')}</button></div>
-                  <div className="flex gap-2"><input className="input" value={sqCode} onChange={(e) => setSqCode(e.target.value)} placeholder="SQ-XXXX" /><button className="btn-ghost" onClick={() => void doJoin()}>{T('join')}</button></div>
-                </div>
-              ) : (
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between"><b>{profile.squadName}</b><button className="chip" onClick={() => { void navigator.clipboard.writeText(profile.squadId ?? ''); notify('Squad code copied'); }}>{profile.squadId} 📋</button></div>
-                  <p className="text-sm text-amber-300">🔥 Squad streak: {squadStreak} {T('streak')}</p>
-                  <ul className="space-y-1.5">
-                    {memAll.map((m) => (
-                      <li key={m.code} className="flex items-center gap-2 text-sm">
-                        <Av src={m.avatar} size={28} /><span className="truncate">{m.name}{m.code === profile.buddy ? ' 🤝' : ''}</span>
-                        <span className="ms-auto text-xs text-slate-400">Lv {lvl(m.xp)} · 🔥{effStreak(m.streak, m.lastStudy)}</span>
-                        {m.code !== profile.code && <button className="chip" onClick={() => setProfile((p) => ({ ...p, buddy: m.code }))}>{T('buddy')}</button>}
-                      </li>
-                    ))}
-                  </ul>
-                  {buddy && <p className="text-xs text-cyan-300">{T('buddy')}: {buddy.name} {room.peers[buddy.code] ? '· online now' : ''}</p>}
-                  <button className="btn-ghost !py-1 text-xs" onClick={() => setProfile((p) => ({ ...p, squadId: null, squadName: '', buddy: '' }))}>{T('leave')}</button>
-                </div>
-              )}
-            </Card>
-            <Card title={T('quests')} icon="🎯" id="quests">
-              <ul className="space-y-2.5">
-                {quests.map((q) => {
-                  const ok = q.val >= q.goal, got = daily.claimed.includes(q.id);
-                  return (
-                    <li key={q.id} className="text-sm">
-                      <div className="flex items-center justify-between gap-2"><span>{q.label}</span>
-                        <button className={ok && !got ? 'btn-gold !py-1' : 'chip'} disabled={!ok || got} onClick={() => claim(q)}>{got ? '✓' : ok ? `${T('claim')} +${q.coins}🪙` : `${Math.min(q.val, q.goal)}/${q.goal}`}</button>
-                      </div>
-                      <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-gradient-to-r from-amber-400 to-emerald-400" style={{ width: `${Math.min(100, (q.val / q.goal) * 100)}%` }} /></div>
-                    </li>
-                  );
-                })}
-              </ul>
-            </Card>
-            <Card title={T('stats')} icon="📈" id="stats" className="md:col-span-2 xl:col-span-1">
-              <div className="mb-3 flex h-24 items-end gap-1.5">
-                {week.map((m, i) => (
-                  <div key={i} className="flex flex-1 flex-col items-center gap-1">
-                    <div className="w-full rounded-t-lg bg-gradient-to-t from-emerald-500 to-cyan-400" style={{ height: `${Math.max(4, Math.min(100, (m / Math.max(60, ...week)) * 100))}%` }} title={`${m} min`} />
-                    <span className="text-[10px] text-slate-500">{new Date(Date.now() + (i - 6) * 86400000).toLocaleDateString(lang, { weekday: 'narrow' })}</span>
+              <Card title={T('squad')} icon="??" id="squad">
+                {!profile.squadId ? (
+                  <div className="space-y-2">
+                    <div className="flex gap-2"><input className="input" value={sqName} onChange={(e) => setSqName(e.target.value)} placeholder="New squad name" /><button className="btn-jade" onClick={() => void doCreateSquad()}>{T('create')}</button></div>
+                    <div className="flex gap-2"><input className="input" value={sqCode} onChange={(e) => setSqCode(e.target.value)} placeholder="SQ-XXXX" /><button className="btn-ghost" onClick={() => void doJoin()}>{T('join')}</button></div>
                   </div>
-                ))}
-              </div>
-              <p className="mb-2 text-xs text-slate-400">{week.reduce((a, b) => a + b, 0)} min this week · {data.log[today()] || 0} min {T('today')}</p>
-              <div className="grid grid-cols-7 gap-1">{heat.map((h) => <div key={h.d} title={`${h.d}: ${h.m} min`} className={`aspect-square rounded-md ${heatCls(h.m)}`} />)}</div>
-            </Card>
-
+                ) : (
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between"><b>{profile.squadName}</b><button className="chip" onClick={() => { void navigator.clipboard.writeText(profile.squadId ?? ''); notify('Squad code copied'); }}>{profile.squadId} ??</button></div>
+                    <p className="text-sm text-amber-300">?? Squad streak: {squadStreak} {T('streak')}</p>
+                    <ul className="space-y-1.5">
+                      {memAll.map((m) => (
+                        <li key={m.code} className="flex items-center justify-between rounded-xl bg-white/5 px-3 py-1.5 text-sm">
+                          <span className="flex items-center gap-2"><Av src={m.avatar} size={24} />{m.name}</span>
+                          <span className="text-xs text-slate-400">{m.xp} XP</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </Card>
+              <Card title={T('quests')} icon="??" id="quests">
+                <div className="space-y-2.5">
+                  {quests.map((q) => (
+                    <div key={q.id} className="rounded-xl bg-white/5 p-2.5 text-sm">
+                      <div className="flex items-center justify-between gap-2"><span>{q.label}</span><span className="text-xs text-amber-300">+{q.xp} XP</span></div>
+                      <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-gradient-to-r from-amber-400 to-emerald-400" style={{ width: `${Math.min(100, (q.val / q.goal) * 100)}%` }} /></div>
+                    </div>
+                  ))}
+                </div>
+              </Card>
+              <Card title={T('stats')} icon="??" id="stats" className="md:col-span-2 xl:col-span-1">
+                <div className="mb-3 flex h-24 items-end gap-1.5">
+                  {week.map((m, i) => (
+                    <div key={i} className="flex flex-1 flex-col items-center gap-1">
+                      <div className="w-full rounded-t-lg bg-gradient-to-t from-emerald-500 to-cyan-400" style={{ height: `${Math.max(4, Math.min(100, (m / Math.max(60, ...week)) * 100))}%` }} title={`${m} min`} />
+                      <span className="text-[10px] text-slate-500">{new Date(Date.now() + (i - 6) * 86400000).toLocaleDateString(lang, { weekday: 'narrow' })}</span>
+                    </div>
+                  ))}
+                </div>
+                <p className="mb-2 text-xs text-slate-400">{week.reduce((a, b) => a + b, 0)} min this week ? {data.log[today()] || 0} min {T('today')}</p>
+                <div className="grid grid-cols-7 gap-1">{heat.map((h) => <div key={h.d} title={`${h.d}: ${h.m} min`} className={`aspect-square rounded-md ${heatCls(h.m)}`} />)}</div>
+              </Card>
             </div>
           </>
         )}
@@ -826,15 +688,6 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
               </div>
             </div>
 
-            <div className="space-y-2 rounded-2xl border border-cyan-400/20 bg-cyan-500/5 p-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-xs font-semibold text-cyan-200">
-                </p>
-                  ⚡ {lang === 'ar' ? 'فتح والاشتراك بنقرة' : '1-Tap Subscribe'}
-                </button>
-              </div>
-              <div className="flex gap-2">
-                <input
 
             <div className="grid gap-2 sm:grid-cols-2">
               <input className="input" value={profile.name} onChange={(e) => setProfile((p) => ({ ...p, name: e.target.value }))} placeholder={T('name')} />
@@ -853,10 +706,6 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
     </div>
   );
 }
-
-
-
-
 
 
 
