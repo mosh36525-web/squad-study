@@ -139,6 +139,10 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
   const [data, setData] = useLocal<Data>('squad.data.' + profile.code, INIT);
   type StudyTask = { id: string; title: string; subject: string; done: boolean };
   const [tasks, setTasks] = useLocal<StudyTask[]>('squad.tasks.' + profile.code, []);
+  const [notes, setNotes] = useLocal<Record<string, string>>('squad.notes.' + profile.code, {});
+  const activeNoteKey = data.session.subject || profile.subjects[0] || 'general';
+  const activeNote = notes[activeNoteKey] || '';
+  const setActiveNote = (val: string) => setNotes((prev) => ({ ...prev, [activeNoteKey]: val }));
   const [taskTitle, setTaskTitle] = useState('');
   const [taskSubject, setTaskSubject] = useState('');
   const [taskFilter, setTaskFilter] = useState<'all' | 'open' | 'done'>('open');
@@ -683,6 +687,26 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
                       </li>
                     ))}
                   </ul>
+                </div>
+              </Card>
+              <Card title={lang === 'ar' ? 'ملاحظات الجلسة' : 'Session Scratchpad'} icon="📝" id="scratchpad">
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between text-xs text-slate-400">
+                    <span className="truncate text-cyan-200">{activeNoteKey}</span>
+                    <div className="flex gap-1">
+                      <button type="button" className="chip !py-0.5 text-[11px]" onClick={() => { void navigator.clipboard.writeText(activeNote); notify(lang === 'ar' ? 'تم النسخ' : 'Copied'); }}>{lang === 'ar' ? 'نسخ' : 'Copy'}</button>
+                      <button type="button" className="chip !py-0.5 text-[11px] text-rose-300" onClick={() => setActiveNote('')}>{lang === 'ar' ? 'مسح' : 'Clear'}</button>
+                    </div>
+                  </div>
+                  <textarea
+                    className="input min-h-[110px] w-full resize-y text-sm"
+                    value={activeNote}
+                    onChange={(e) => setActiveNote(e.target.value)}
+                    placeholder={lang === 'ar' ? 'اكتب قوانين، نقاط نسيان، أو ملخص سريع…' : 'Jot down formulas, doubts, or quick notes…'}
+                  />
+                  <div className="flex justify-end">
+                    <button type="button" className="btn-ghost !py-1 text-xs" onClick={() => setPanel('ai')}>✨ {T('ai')}</button>
+                  </div>
                 </div>
               </Card>
               <Card title={T('stats')} icon="??" id="stats" className="md:col-span-2 xl:col-span-1">
