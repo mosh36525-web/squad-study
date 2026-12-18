@@ -6,9 +6,9 @@ export const metadata: Metadata = {
   description: 'Co-op study rooms, synced timers, squads and an AI study companion.',
   manifest: '/manifest.webmanifest',
   icons: {
-    icon: '/icon.png',
-    shortcut: '/icon.png',
-    apple: '/icon.png',
+    icon: '/icon.png?v=2',
+    shortcut: '/icon.png?v=2',
+    apple: '/icon.png?v=2',
   },
   appleWebApp: {
     capable: true,

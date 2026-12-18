@@ -696,7 +696,7 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
           <>
             <header className="flex items-center gap-2 rounded-2xl border border-white/[.07] bg-white/[.03] px-3 py-2">
               <button className="btn-ghost !px-2.5" onClick={() => setMenu(true)} aria-label="Menu">☰</button>
-              <span className="grid h-8 w-8 place-items-center rounded-xl bg-gradient-to-br from-emerald-400 to-teal-500 font-black text-ink">S</span>
+              <img src="/icon.png?v=2" alt="Squad Study" className="h-8 w-8 rounded-xl object-cover border border-white/10" />
               <span className="hidden font-bold tracking-tight sm:inline">Squad Study</span>
               <div className="ms-auto flex items-center gap-1.5 sm:gap-2">
                 <span className="chip text-amber-300">🔥 {streak}<span className="hidden sm:inline">&nbsp;{T('streak')}</span></span>
