@@ -461,7 +461,8 @@ export function useRoom(me: Profile) {
         }
       }
       return true;
-    } catch {
+    } catch (err) {
+      console.warn("[voice] getUserMedia failed:", err);
       return false;
     }
   };
