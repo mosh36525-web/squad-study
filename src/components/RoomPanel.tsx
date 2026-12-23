@@ -15,7 +15,7 @@ export default function RoomPanel({ room, me, notify }: { room: Room; me: Profil
       <div className="space-y-3 md:col-span-2">
         <div className="flex flex-wrap gap-2">
           <button className={room.voice ? 'btn-gold' : 'btn-jade'} onClick={async () => { const ok = await room.toggleVoice(); if (!ok) notify('Microphone blocked. Allow mic access in your browser.'); }}>
-            {room.voice ? '📞 Leave voice' : '🎙️ Join voice'}
+            {room.voice ? '📞 خروج من الصوت' : '🎙️ دخول الصوت'}
           </button>
           {room.voice && <button className="btn-ghost" onClick={room.toggleMute}>{room.muted ? '🔇 Unmute' : '🎤 Mute'}</button>}
           <button className={room.hand ? 'btn-gold' : 'btn-ghost'} onClick={room.toggleHand}>✋</button>
@@ -30,7 +30,7 @@ export default function RoomPanel({ room, me, notify }: { room: Room; me: Profil
             <li key={p.id} className="glass flex items-center gap-3 rounded-2xl p-2.5">
               <Av src={p.avatar} size={36} />
               <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{p.name}</p><p className="text-xs text-slate-400">{p.status}{p.hand ? ' ✋' : ''}{p.voice ? ' 🎙️' : ''}</p></div>
-              <button className="btn-ghost !px-2 !py-1" onClick={() => { room.nudge(p.id); notify('Nudge sent'); }}>👋</button>
+              <button className="btn-ghost !px-2 !py-1" onClick={() => { room.nudge(p.id); notify('تم إرسال وخزة تذكير'); }} title='تنبيه العضو'>👋</button>
             </li>
           ))}
           {peers.length === 0 && <li className="text-sm text-slate-500">Nobody else is here yet. Share the app link with your squad.</li>}

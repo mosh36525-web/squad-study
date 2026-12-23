@@ -417,7 +417,7 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
         {(['stopwatch', 'pomodoro', 'room'] as const).map((k) => (
           <button key={k} className={`flex-1 rounded-lg px-2 py-1.5 text-xs font-semibold transition sm:text-sm ${tab === k ? 'bg-gradient-to-br from-emerald-400 to-teal-500 text-ink' : 'text-slate-300 hover:bg-white/5'}`}
             onClick={() => { setTab(k); if (k !== 'room' && !pt.running) setPt((prev) => ({ ...prev, mode: k })); }}>
-            {k === 'stopwatch' ? 'Stopwatch' : k === 'pomodoro' ? 'Pomodoro' : 'Room Pomodoro'}
+            {k === 'stopwatch' ? 'مؤقت تصاعدي' : k === 'pomodoro' ? 'جلسات تركيز' : 'بومودورو الشلة'}
           </button>
         ))}
       </div>
@@ -513,10 +513,10 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
         {peers.length === 0 && <li className="px-1 text-xs text-slate-500">{lang === 'ar' ? 'لا يوجد أحد هنا حالياً. شارك رابط التطبيق مع الشلة.' : 'Nobody else is here yet. Share the app link with your squad.'}</li>}
       </ul>
       <div className="flex flex-wrap items-center gap-2">
-        <button className={room.voice ? 'btn-gold' : 'btn-jade'} onClick={async () => { const ok = await room.toggleVoice(); if (!ok) notify('Microphone blocked. Allow mic access in your browser.'); }}>{room.voice ? '📵 Leave' : '🎙️ Join voice'}</button>
+        <button className={room.voice ? 'btn-gold' : 'btn-jade'} onClick={async () => { const ok = await room.toggleVoice(); if (!ok) notify('تعذر تشغيل المايك. اسمح بصلاحية الميكروفون من المتصفح.'); }}>{room.voice ? '📵 خروج من الصوت' : '🎙️ دخول الصوت'}</button>
         {room.voice && <button className="btn-ghost" onClick={room.toggleMute}>{room.muted ? '🔇 Unmute' : '🎤 Mute'}</button>}
         <button className={room.hand ? 'btn-gold' : 'btn-ghost'} onClick={room.toggleHand}>✋ {T('hand')}</button>
-        <button className="btn-ghost" onClick={() => { peers.forEach((p) => room.nudge(p.id)); notify(peers.length ? 'Nudge sent' : 'Nobody to nudge yet'); }}>👋 Nudge</button>
+        <button className="btn-ghost" onClick={() => { peers.forEach((p) => room.nudge(p.id)); notify(peers.length ? 'تم إرسال وخزة تذكير' : 'لا يوجد أعضاء متاحون للوخزة'); }} title='تنبيه سريع لأعضاء الغرفة'>👋 وخزة تذكير</button>
         <button type="button" className="btn-gold min-h-[38px] px-3 text-xs" disabled={nudgeBusy} onClick={() => void handleNudgeSquad()}>{nudgeBusy ? (lang === 'ar' ? 'جاري...' : 'Sending...') : (lang === 'ar' ? '🔔 تنبيه السكواد' : '🔔 Nudge Squad')}</button>
       </div>
     </Card>
