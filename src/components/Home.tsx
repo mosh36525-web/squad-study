@@ -426,9 +426,9 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
   const timerCard = (
     <Card title={T('focus')} icon="⏱️" id="timer" className={zen ? 'mx-auto w-full max-w-xl' : 'h-full'}
       right={zen ? <button className="btn-ghost" onClick={() => setZen(false)}>✕ {T('zen')}</button> : undefined}>
-      <div className="mb-5 flex flex-wrap gap-1.5 rounded-xl bg-white/5 p-1">
+      <div className="mb-5 flex rounded-xl bg-white/5 p-1">
         {(['stopwatch', 'pomodoro', 'room'] as const).map((k) => (
-          <button key={k} className={`min-w-[96px] flex-1 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-semibold transition sm:text-sm ${tab === k ? 'bg-gradient-to-br from-emerald-400 to-teal-500 text-ink' : 'text-slate-300 hover:bg-white/5'}`}
+          <button key={k} className={`flex-1 rounded-lg px-2 py-1.5 text-xs font-semibold transition sm:text-sm ${tab === k ? 'bg-gradient-to-br from-emerald-400 to-teal-500 text-ink' : 'text-slate-300 hover:bg-white/5'}`}
             onClick={() => { setTab(k); if (k !== 'room' && !pt.running) setPt((prev) => ({ ...prev, mode: k })); }}>
             {k === 'stopwatch' ? 'مؤقت تصاعدي' : k === 'pomodoro' ? 'جلسات تركيز' : 'بومودورو الشلة'}
           </button>
@@ -512,27 +512,20 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
     </Card>
   );
 
-  const everyone = [{ id: profile.code, name: `${profile.name} ${lang === "ar" ? "(أنت)" : "(you)"}`, avatar: profile.avatar, status: lang === 'ar' && (!room.status || room.status === 'studying') ? 'يذاكر' : room.status, hand: room.hand, voice: room.voice }, ...peers];
+  const everyone = [{ id: profile.code, name: `${profile.name} (you)`, avatar: profile.avatar, status: room.status, hand: room.hand, voice: room.voice }, ...peers];
   const liveCard = (
-    <Card title="الشلة أونلاين الآن" icon="👥" className="h-full squad-card-neon" right={<span className="chip">{everyone.length} Online</span>}>
-      <div className="mb-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
+    <Card title="الشلة المباشرة" icon="🎙️" className="h-full" right={<span className="chip">{room.link === 'cloud' ? '🟢 Live' : '🟡 Local'}</span>}>
+      <ul className="mb-3 max-h-64 space-y-2 overflow-y-auto">
         {everyone.map((p) => (
-          <div key={p.id} className="flex min-w-0 flex-col items-center rounded-2xl border border-white/[.08] bg-white/[.04] p-3 text-center">
-            <div className="relative">
-              <Av src={p.avatar} size={48} />
-              {p.voice && <span className="absolute -bottom-1 -end-1 rounded-full bg-emerald-500/90 px-1 text-[10px]" title="In voice">🎙️</span>}
-              {p.hand && <span className="absolute -top-1 -start-1 text-xs" title="Hand raised">✋</span>}
-            </div>
-            <p className="mt-1.5 w-full truncate text-xs font-semibold">{p.name}</p>
-            <p className="w-full truncate text-[11px] text-emerald-300/90">{p.status}</p>
-          </div>
+          <li key={p.id} className="flex items-center gap-3 rounded-xl bg-white/[.04] p-2">
+            <Av src={p.avatar} size={34} />
+            <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{p.name}</p><p className="text-xs text-slate-400">{p.status}</p></div>
+            {p.hand && <span title="Hand raised">✋</span>}{p.voice && <span className="text-emerald-300" title="In voice">🎙️</span>}
+          </li>
         ))}
-        {peers.length === 0 && (
-          <div className="flex min-w-0 flex-col items-center justify-center rounded-2xl border border-dashed border-white/10 bg-white/[.02] p-3 text-center text-xs text-slate-400">
-            {lang === 'ar' ? 'لا يوجد أحد هنا حالياً. شارك رابط التطبيق مع الشلة.' : 'Nobody else is here yet. Share the app link with your squad.'}
-          </div>
-        )}
-      </div><div className="flex flex-wrap items-center gap-2">
+        {peers.length === 0 && <li className="px-1 text-xs text-slate-500">{lang === 'ar' ? 'لا يوجد أحد هنا حالياً. شارك رابط التطبيق مع الشلة.' : 'Nobody else is here yet. Share the app link with your squad.'}</li>}
+      </ul>
+      <div className="flex flex-wrap items-center gap-2">
         <button className={room.voice ? 'btn-gold' : 'btn-jade'} onClick={async () => { const ok = await room.toggleVoice(); if (!ok) notify('تعذر تشغيل المايك. اسمح بصلاحية الميكروفون من المتصفح.'); }}>{room.voice ? '📵 خروج من الصوت' : '🎙️ دخول الصوت'}</button>
         {room.voice && <button className="btn-ghost" onClick={room.toggleMute}>{room.muted ? '🔇 Unmute' : '🎤 Mute'}</button>}
         <button className={room.hand ? 'btn-gold' : 'btn-ghost'} onClick={room.toggleHand}>✋ {T('hand')}</button>
@@ -543,59 +536,51 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
   );
 
   return (
-    <div data-theme={themeMode} style={{ ['--user-accent' as string]: accentColor }} className={`min-h-screen squad-theme ${themeMode === 'light' ? 'theme-light' : 'theme-dark'}`}>
+    <div dir={lang === 'ar' ? 'rtl' : 'ltr'} data-theme={themeMode} style={{ ['--user-accent' as string]: accentColor }} className={`min-h-screen squad-theme ${themeMode === 'light' ? 'theme-light' : 'theme-dark'}`}>
       {!zen && (
         <>
-          {menu && <div className="fixed inset-0 z-30 bg-black/50" onClick={() => setMenu(false)} />}
-          <aside className={`glass fixed inset-y-0 start-0 z-40 flex w-72 flex-col gap-1 rounded-none p-4 transition-transform bg-ink-2/95 ${menu ? 'translate-x-0' : '-translate-x-full rtl:translate-x-full'}`}>
-            <div className="mb-4 flex items-center gap-3">
-              <Av src={profile.avatar} size={52} />
-              <div className="min-w-0">
-                <p className="truncate font-semibold">{profile.name} {profile.badge}</p>
-                <p className="text-xs text-slate-400">{profile.grade} · {profile.code}</p>
-              </div>
+          {menu && <button aria-label="إغلاق القائمة" className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm lg:hidden" onClick={() => setMenu(false)} />}
+          <aside className={`workspace-sidebar glass ${menu ? 'workspace-sidebar-open' : ''}`}>
+            <div className="mb-5 flex items-center gap-3 px-2">
+              <img src="/icon.png?v=2" alt="Squad Study" className="h-11 w-11 rounded-2xl border border-emerald-300/20 object-cover" />
+              <div className="min-w-0"><p className="truncate text-base font-black tracking-tight">Squad Study</p><p className="text-[11px] text-slate-400">Study Together</p></div>
+              <button className="ms-auto rounded-lg p-2 text-slate-400 hover:bg-white/10 lg:hidden" onClick={() => setMenu(false)} aria-label="إغلاق">✕</button>
             </div>
-            <div className="mb-3 rounded-2xl bg-white/5 p-3">
-              <div className="flex justify-between text-xs"><span className="text-emerald-300">{T('level')} {level}</span><span className="text-amber-300">{profile.xp} XP · 🪙 {profile.coins}</span></div>
-              <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-gradient-to-r from-emerald-400 via-cyan-400 to-violet-500 transition-all" style={{ width: `${Math.round(pctXp * 100)}%` }} /></div>
+            <div className="mb-4 rounded-2xl border border-emerald-300/10 bg-emerald-300/[.06] p-3">
+              <div className="flex items-center gap-2"><Av src={profile.avatar} size={42} /><div className="min-w-0"><p className="truncate text-sm font-bold">{profile.name} {profile.badge}</p><p className="text-[11px] text-slate-400">{profile.grade || profile.code}</p></div></div>
+              <div className="mt-3 flex justify-between text-[11px]"><span className="text-emerald-300">{T('level')} {level}</span><span className="text-amber-300">{profile.xp} XP · 🪙 {profile.coins}</span></div>
+              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-cyan-400" style={{ width: `${Math.round(pctXp * 100)}%` }} /></div>
             </div>
-            {NAV.map((n) => (
-              <button key={n.label} onClick={n.act} className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-start text-sm text-slate-300 transition hover:bg-white/8 hover:text-white hover:ps-4">
-                <span className="text-lg">{n.icon}</span>{n.label}
-              </button>
-            ))}
-            <p className="mt-auto text-xs text-slate-500">{room.link === 'cloud' ? '🟢 Live' : '🟡 Local'} · {supabase ? 'Cloud sync on' : 'Local only'}</p>
+            <nav className="space-y-1">{NAV.map((n) => <button key={n.label} onClick={n.act} className="workspace-nav-item"><span className="text-lg">{n.icon}</span><span>{n.label}</span></button>)}</nav>
+            <div className="mt-auto rounded-xl border border-white/10 bg-white/[.03] p-3 text-[11px] text-slate-400"><span className="me-1 inline-block h-2 w-2 rounded-full bg-emerald-400" />{room.link === 'cloud' ? 'Live · Cloud sync' : 'Local mode'} · {supabase ? 'Supabase connected' : 'Local only'}</div>
           </aside>
         </>
       )}
 
-                  <header dir={lang === 'ar' ? 'rtl' : 'ltr'} className="squad-card-neon mx-auto mt-3 flex w-full max-w-7xl items-center justify-between gap-3 overflow-x-auto rounded-2xl bg-white/[.04] px-3.5 py-2.5">
-              <div className="flex shrink-0 items-center gap-2.5">
-                <button type="button" className="btn-ghost shrink-0 !px-2.5" onClick={() => setMenu(true)} aria-label="Menu">☰</button>
-                <img src="/icon.png?v=2" alt="Squad Study" className="h-9 w-9 shrink-0 rounded-xl border border-white/15 object-cover" />
-                <div className="min-w-0 leading-tight">
-                  <p className="truncate text-sm font-bold tracking-tight">Squad Study</p>
-                  <p className="truncate text-[11px] text-slate-400">{profile.name} · Lv.{level}</p>
-                </div>
-              </div>
-              <div className="flex shrink-0 items-center gap-2">
-                <span className="chip shrink-0 text-amber-300">🔥 {streak} <span className="hidden sm:inline">{T('streak')}</span></span>
-                <span className="chip shrink-0 text-emerald-300">👑 +{profile.xp} XP</span>
-                <span className="chip hidden shrink-0 text-cyan-300 md:inline-flex">🟢 {everyone.length} Online</span>
-                <button type="button" className="btn-ghost shrink-0 !px-2.5 text-xs" onClick={() => setPanel('settings')} aria-label={T('settings')}>🎨 {lang === 'ar' ? 'المظهر' : 'Theme'}</button>
-                <button type="button" className="shrink-0" onClick={() => setPanel('settings')} aria-label={T('settings')}><Av src={profile.avatar} size={34} /></button>
-              </div>
-            </header>
-            {!online && <p className="rounded-xl border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-sm text-amber-200">📡 {T('offline')}</p>}
-            <main className="mx-auto w-full max-w-7xl space-y-4 p-3 sm:p-5">
+      <div className="workspace-main">
+        <header dir={lang === 'ar' ? 'rtl' : 'ltr'} className="workspace-header">
+          <div className="flex min-w-0 flex-nowrap items-center gap-2">
+            <button type="button" className="btn-ghost !px-3 lg:hidden" onClick={() => setMenu(true)} aria-label="القائمة">☰</button>
+            <div className="hidden sm:block"><p className="text-sm font-extrabold">أهلاً، {profile.name}</p><p className="text-[10px] text-slate-400">{T('level')} {level}</p></div>
+            <span className="chip whitespace-nowrap text-amber-300">🔥 {streak} <span className="hidden sm:inline">{T('streak')}</span></span>
+            <span className="chip whitespace-nowrap text-yellow-300">👑 +{profile.xp} XP</span>
+            <span className="chip whitespace-nowrap"><i className={`h-2 w-2 rounded-full ${online ? 'bg-emerald-400' : 'bg-amber-400'}`} />{online ? 'Online' : 'Offline'}</span>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <button type="button" className="btn-ghost !px-3" onClick={() => setThemeMode((v) => v === 'dark' ? 'light' : 'dark')} aria-label="تغيير المظهر">{themeMode === 'dark' ? '☀️' : '🌙'}</button>
+            <button type="button" className="rounded-full" onClick={() => setPanel('settings')} aria-label={T('settings')}><Av src={profile.avatar} size={38} /></button>
+          </div>
+        </header>
+        {!online && <p className="mx-auto mt-3 max-w-[1440px] rounded-xl border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-sm text-amber-200">📡 {T('offline')}</p>}
+        <main className="workspace-content mx-auto w-full max-w-[1440px] space-y-4 p-3 sm:p-5">
         {zen ? (
           <div className="grid min-h-[80vh] place-items-center">{timerCard}</div>
         ) : (
           <>
             {!online && <p className="rounded-xl border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-sm text-amber-200">?? {T('offline')}</p>}
-            <div className="grid gap-4 lg:grid-cols-12">
-              <div className="order-2 lg:order-1 lg:col-span-7 lg:row-span-2">{timerCard}</div>
-              <div className="order-1 lg:order-2 lg:col-span-5">{liveCard}</div>
+            <div className="grid items-stretch gap-4 lg:grid-cols-12">
+              <div className="order-1 lg:col-span-7 lg:row-span-2">{timerCard}</div>
+              <div className="order-2 lg:col-span-5">{liveCard}</div>
             </div>
             <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
               <Card title={T('squad')} icon="??" id="squad">
@@ -644,6 +629,7 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
             </div>
           </>
         )}
+        {!zen && <section className="workspace-mode-panel"><StudyModesTimer /></section>}
       </main>
 
 
@@ -765,11 +751,21 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
           </div>
         </Sheet>
       )}
-            <div className="mx-auto mt-6 mb-24 grid max-w-5xl gap-4 px-4 lg:grid-cols-2">
-        <StudyModesTimer />
-        <MyDeskTools />
+      <section className="workspace-tools mx-auto grid w-full max-w-[1440px] gap-4 px-3 pb-5 sm:px-5 lg:grid-cols-4">
+        <div className="workspace-tool-card"><div className="mb-2 flex items-center justify-between"><b>🎧 أصوات وملاحظات</b><span className="text-[10px] text-slate-400">Focus</span></div><p className="mb-3 text-xs text-slate-400">أصوات المطر والمكتبة واللو-فاي، مع دفتر ملاحظات سريع.</p><FloatingStudyBar onOpenAi={() => setPanel('ai')} /></div>
+        <div className="workspace-tool-card"><div className="mb-3"><b>🗂️ المهام والفصول</b><p className="mt-1 text-xs text-slate-400">تابع مهامك وتقدم الفصول الدراسية.</p></div><MyDeskTools /></div>
+        <button type="button" onClick={() => setPanel('ai')} className="workspace-tool-card text-start hover:border-emerald-300/30">
+          <div className="mb-3 flex items-center justify-between"><b>🧠 بطاقات المذاكرة</b><span className="text-lg">↗</span></div>
+          <p className="mb-4 text-xs leading-6 text-slate-400">افتح أدوات AI لإنشاء ومراجعة بطاقات تساعدك على تثبيت المعلومات.</p>
+          <span className="btn-jade inline-flex">افتح البطاقات</span>
+        </button>
+        <button type="button" onClick={() => setPanel('ai')} className="workspace-tool-card text-start hover:border-emerald-300/30">
+          <div className="mb-3 flex items-center justify-between"><b>✨ ملخص ذكي</b><span className="text-lg">↗</span></div>
+          <p className="mb-4 text-xs leading-6 text-slate-400">انتقل للمساعد الذكي لتلخيص المحتوى والعمل على هدف جلستك.</p>
+          <span className="btn-jade inline-flex">افتح الملخص</span>
+        </button>
+      </section>
       </div>
-      <FloatingStudyBar onOpenAi={() => setPanel('ai')} />
       {toast && <div className="pop fixed bottom-5 start-1/2 z-[60] -translate-x-1/2 rounded-full border border-white/15 bg-ink-2/95 px-4 py-2 text-sm shadow-xl">{toast}</div>}
     </div>
   );
