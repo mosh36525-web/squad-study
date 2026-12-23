@@ -464,3 +464,22 @@ html[data-accent][data-theme="dark"] #__next,
 html[data-accent][data-theme="dark"] main {
   background-color: color-mix(in srgb, var(--user-accent, #29c99a) 12%, #140812) !important;
 }
+/* === FIX WORKSPACE GREY/BLACK FRAME === */
+html[data-accent] :is(
+  .workspace-main,
+  .workspace-main > div,
+  .grid.items-stretch.gap-4.lg\:grid-cols-12,
+  .order-1.lg\:col-span-7.lg\:row-span-2,
+  .flex.flex-col.items-center.gap-5
+) {
+  border-color: color-mix(in srgb, var(--user-accent, #29c99a) 28%, transparent) !important;
+  outline-color: transparent !important;
+}
+
+html[data-accent][data-theme="dark"] :is(
+  .workspace-main,
+  .grid.items-stretch.gap-4.lg\:grid-cols-12,
+  .order-1.lg\:col-span-7.lg\:row-span-2
+) {
+  box-shadow: none !important;
+}
