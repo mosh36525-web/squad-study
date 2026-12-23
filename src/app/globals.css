@@ -444,3 +444,23 @@ html[data-theme="dark"] [class*="glass"],
 html[data-theme="dark"] section[class*="rounded"] {
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--user-accent, #29c99a) 22%, transparent) !important;
 }
+/* === KILL DARK FRAME & GAPS === */
+html[data-accent] :is(main, section, article, aside, header, nav, div, ul, li) {
+  outline-color: transparent !important;
+}
+
+html[data-accent][data-theme="dark"] :is(main, section, article, aside, header, nav) {
+  border-color: color-mix(in srgb, var(--user-accent, #29c99a) 28%, transparent) !important;
+  box-shadow: none !important;
+}
+
+html[data-accent][data-theme="dark"] :is(section, article, aside, header, nav, div)[class*="border"] {
+  border-color: color-mix(in srgb, var(--user-accent, #29c99a) 26%, transparent) !important;
+}
+
+/* Fill outer/inner gaps so dark frame disappears */
+html[data-accent][data-theme="dark"] body,
+html[data-accent][data-theme="dark"] #__next,
+html[data-accent][data-theme="dark"] main {
+  background-color: color-mix(in srgb, var(--user-accent, #29c99a) 12%, #140812) !important;
+}
