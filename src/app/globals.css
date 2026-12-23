@@ -483,3 +483,10 @@ html[data-accent][data-theme="dark"] :is(
 ) {
   box-shadow: none !important;
 }
+/* === KILL WORKSPACE SHADOW & FRAME === */
+html[data-accent] :is([class*="workspace-"], [class*="workspace-"] > *) {
+  box-shadow: none !important;
+  --tw-shadow: 0 0 #0000 !important;
+  --tw-shadow-colored: 0 0 #0000 !important;
+  border-color: color-mix(in srgb, var(--user-accent, #29c99a) 22%, transparent) !important;
+}
