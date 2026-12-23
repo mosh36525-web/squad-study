@@ -515,11 +515,11 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
   const everyone = [{ id: profile.code, name: `${profile.name} ${lang === "ar" ? "(أنت)" : "(you)"}`, avatar: profile.avatar, status: lang === 'ar' && (!room.status || room.status === 'studying') ? 'يذاكر' : room.status, hand: room.hand, voice: room.voice }, ...peers];
   const liveCard = (
     <Card title="الشلة أونلاين الآن" icon="👥" className="h-full squad-card-neon" right={<span className="chip">{everyone.length} Online</span>}>
-      <div className="mb-3 flex gap-2.5 overflow-x-auto pb-1">
+      <div className="mb-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
         {everyone.map((p) => (
-          <div key={p.id} className="flex w-24 shrink-0 flex-col items-center rounded-2xl border border-white/[.08] bg-white/[.04] p-2.5 text-center">
+          <div key={p.id} className="flex min-w-0 flex-col items-center rounded-2xl border border-white/[.08] bg-white/[.04] p-3 text-center">
             <div className="relative">
-              <Av src={p.avatar} size={46} />
+              <Av src={p.avatar} size={48} />
               {p.voice && <span className="absolute -bottom-1 -end-1 rounded-full bg-emerald-500/90 px-1 text-[10px]" title="In voice">🎙️</span>}
               {p.hand && <span className="absolute -top-1 -start-1 text-xs" title="Hand raised">✋</span>}
             </div>
@@ -527,9 +527,12 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
             <p className="w-full truncate text-[11px] text-emerald-300/90">{p.status}</p>
           </div>
         ))}
-        {peers.length === 0 && <p className="px-1 py-2 text-xs text-slate-400">{lang === 'ar' ? 'لا يوجد أحد هنا حالياً. شارك رابط التطبيق مع الشلة.' : 'Nobody else is here yet. Share the app link with your squad.'}</p>}
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
+        {peers.length === 0 && (
+          <div className="flex min-w-0 flex-col items-center justify-center rounded-2xl border border-dashed border-white/10 bg-white/[.02] p-3 text-center text-xs text-slate-400">
+            {lang === 'ar' ? 'لا يوجد أحد هنا حالياً. شارك رابط التطبيق مع الشلة.' : 'Nobody else is here yet. Share the app link with your squad.'}
+          </div>
+        )}
+      </div><div className="flex flex-wrap items-center gap-2">
         <button className={room.voice ? 'btn-gold' : 'btn-jade'} onClick={async () => { const ok = await room.toggleVoice(); if (!ok) notify('تعذر تشغيل المايك. اسمح بصلاحية الميكروفون من المتصفح.'); }}>{room.voice ? '📵 خروج من الصوت' : '🎙️ دخول الصوت'}</button>
         {room.voice && <button className="btn-ghost" onClick={room.toggleMute}>{room.muted ? '🔇 Unmute' : '🎤 Mute'}</button>}
         <button className={room.hand ? 'btn-gold' : 'btn-ghost'} onClick={room.toggleHand}>✋ {T('hand')}</button>
@@ -566,21 +569,21 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
         </>
       )}
 
-                  <header dir={lang === 'ar' ? 'rtl' : 'ltr'} className="squad-card-neon mx-auto mt-3 flex w-full max-w-7xl flex-wrap items-center justify-between gap-2.5 rounded-2xl bg-white/[.04] px-3.5 py-2.5">
-              <div className="flex items-center gap-2.5">
-                <button type="button" className="btn-ghost !px-2.5" onClick={() => setMenu(true)} aria-label="Menu">☰</button>
-                <img src="/icon.png?v=2" alt="Squad Study" className="h-9 w-9 rounded-xl border border-white/15 object-cover" />
-                <div className="leading-tight">
-                  <p className="text-sm font-bold tracking-tight">Squad Study</p>
-                  <p className="text-[11px] text-slate-400">{profile.name} · Lv.{level}</p>
+                  <header dir={lang === 'ar' ? 'rtl' : 'ltr'} className="squad-card-neon mx-auto mt-3 flex w-full max-w-7xl items-center justify-between gap-3 overflow-x-auto rounded-2xl bg-white/[.04] px-3.5 py-2.5">
+              <div className="flex shrink-0 items-center gap-2.5">
+                <button type="button" className="btn-ghost shrink-0 !px-2.5" onClick={() => setMenu(true)} aria-label="Menu">☰</button>
+                <img src="/icon.png?v=2" alt="Squad Study" className="h-9 w-9 shrink-0 rounded-xl border border-white/15 object-cover" />
+                <div className="min-w-0 leading-tight">
+                  <p className="truncate text-sm font-bold tracking-tight">Squad Study</p>
+                  <p className="truncate text-[11px] text-slate-400">{profile.name} · Lv.{level}</p>
                 </div>
               </div>
-              <div className="flex items-center gap-2">
-                <span className="chip text-amber-300">🔥 {streak} <span className="hidden sm:inline">{T('streak')}</span></span>
-                <span className="chip text-emerald-300">👑 +{profile.xp} XP</span>
-                <span className="chip hidden text-cyan-300 md:inline-flex">🟢 {everyone.length} Online</span>
-                <button type="button" className="btn-ghost !px-2.5 text-xs" onClick={() => setPanel('settings')} aria-label={T('settings')}>🎨 {lang === 'ar' ? 'المظهر' : 'Theme'}</button>
-                <button type="button" onClick={() => setPanel('settings')} aria-label={T('settings')}><Av src={profile.avatar} size={34} /></button>
+              <div className="flex shrink-0 items-center gap-2">
+                <span className="chip shrink-0 text-amber-300">🔥 {streak} <span className="hidden sm:inline">{T('streak')}</span></span>
+                <span className="chip shrink-0 text-emerald-300">👑 +{profile.xp} XP</span>
+                <span className="chip hidden shrink-0 text-cyan-300 md:inline-flex">🟢 {everyone.length} Online</span>
+                <button type="button" className="btn-ghost shrink-0 !px-2.5 text-xs" onClick={() => setPanel('settings')} aria-label={T('settings')}>🎨 {lang === 'ar' ? 'المظهر' : 'Theme'}</button>
+                <button type="button" className="shrink-0" onClick={() => setPanel('settings')} aria-label={T('settings')}><Av src={profile.avatar} size={34} /></button>
               </div>
             </header>
             {!online && <p className="rounded-xl border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-sm text-amber-200">📡 {T('offline')}</p>}
