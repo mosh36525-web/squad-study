@@ -563,6 +563,7 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
           {menu && <button aria-label="إغلاق القائمة" className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm lg:hidden" onClick={() => setMenu(false)} />}
           <aside className={`workspace-sidebar glass ${menu ? 'workspace-sidebar-open' : ''}`}>
             <div className="mb-5 flex items-center gap-3 px-2">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/icon.png?v=2" alt="Squad Study" className="h-11 w-11 rounded-2xl border border-emerald-300/20 object-cover" />
               <div className="min-w-0"><p className="truncate text-base font-black tracking-tight">Squad Study</p><p className="text-[11px] text-slate-400">Study Together</p></div>
               <button className="ms-auto rounded-lg p-2 text-slate-400 hover:bg-white/10 lg:hidden" onClick={() => setMenu(false)} aria-label="إغلاق">✕</button>

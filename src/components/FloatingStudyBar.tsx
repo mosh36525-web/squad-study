@@ -18,6 +18,7 @@ export default function FloatingStudyBar({ onOpenAi }: FloatingStudyBarProps) {
 
   const audioCtxRef = useRef<AudioContext | null>(null);
   const gainRef = useRef<GainNode | null>(null);
+  const volumeRef = useRef(volume);
   const sourceRef = useRef<AudioNode | null>(null);
 
   useEffect(() => {
@@ -65,7 +66,7 @@ export default function FloatingStudyBar({ onOpenAi }: FloatingStudyBarProps) {
     }
 
     const gain = ctx.createGain();
-    gain.gain.value = volume;
+    gain.gain.value = volumeRef.current;
     gain.connect(ctx.destination);
     gainRef.current = gain;
 
@@ -114,6 +115,7 @@ export default function FloatingStudyBar({ onOpenAi }: FloatingStudyBarProps) {
       gainRef.current.gain.value = volume;
     }
   }, [volume]);
+  useEffect(() => { volumeRef.current = volume; }, [volume]);
 
   return (
     <div dir="rtl" className="fixed bottom-4 left-1/2 z-40 w-[95vw] max-w-2xl -translate-x-1/2 space-y-2">
