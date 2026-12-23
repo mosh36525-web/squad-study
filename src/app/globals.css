@@ -282,3 +282,48 @@ html[data-accent="orange"] { --user-accent: #f29a50; --surface-0: #221307; --sur
 html[data-accent="lime"]   { --user-accent: #a3d65c; --surface-0: #141f08; --surface-1: #1f300c; --surface-2: #2d4512; }
 html[data-accent="teal"]   { --user-accent: #16b9b0; --surface-0: #061d1c; --surface-1: #0a2c2b; --surface-2: #0f3f3d; }
 html[data-accent="mint"]   { --user-accent: #29c99a; --surface-0: #071d17; --surface-1: #0c2c23; --surface-2: #124033; }
+/* === TEXT + ACCENT BLEND === */
+html[data-theme="dark"] {
+  --text-primary: color-mix(in srgb, var(--user-accent, #29c99a) 22%, #f8fafc);
+  --text-secondary: color-mix(in srgb, var(--user-accent, #29c99a) 42%, #cbd5e1);
+  --text-muted: color-mix(in srgb, var(--user-accent, #29c99a) 55%, #94a3b8);
+}
+
+html[data-theme="light"] {
+  --text-primary: color-mix(in srgb, var(--user-accent, #29c99a) 35%, #0f172a);
+  --text-secondary: color-mix(in srgb, var(--user-accent, #29c99a) 50%, #334155);
+  --text-muted: color-mix(in srgb, var(--user-accent, #29c99a) 58%, #64748b);
+}
+
+html[data-theme="dark"] body,
+html[data-theme="dark"] h1,
+html[data-theme="dark"] h2,
+html[data-theme="dark"] h3 {
+  color: var(--text-primary);
+}
+
+html[data-theme="dark"] p,
+html[data-theme="dark"] span,
+html[data-theme="dark"] label,
+html[data-theme="dark"] small {
+  color: color-mix(in srgb, currentColor 82%, var(--user-accent, #29c99a) 18%);
+}
+
+/* Unify leftover emerald/amber chips, tabs, and buttons with active accent */
+html[data-accent]:not([data-accent="mint"]) button[class*="bg-emerald"],
+html[data-accent]:not([data-accent="mint"]) span[class*="bg-emerald"],
+html[data-accent]:not([data-accent="mint"]) [class*="from-emerald"],
+html[data-accent]:not([data-accent="mint"]) [class*="to-emerald"] {
+  background-color: var(--user-accent) !important;
+  border-color: var(--accent-border) !important;
+  color: var(--accent-ink) !important;
+}
+
+html[data-accent]:not([data-accent="gold"]) button[class*="bg-amber"],
+html[data-accent]:not([data-accent="gold"]) span[class*="bg-amber"],
+html[data-accent]:not([data-accent="gold"]) [class*="border-amber"],
+html[data-accent]:not([data-accent="gold"]) [class*="text-amber"] {
+  background-color: color-mix(in srgb, var(--user-accent) 20%, transparent) !important;
+  border-color: var(--accent-border) !important;
+  color: var(--text-primary) !important;
+}
