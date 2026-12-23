@@ -412,3 +412,20 @@ html[data-accent] :is(button, a)[class*="btn-accent"] {
 html[data-theme="light"] :is(h1, h2, h3, h4, p, span, label, small, a, li):not([class*="bg-emerald"]):not([class*="btn-jade"]):not([class*="btn-accent"]) {
   color: color-mix(in srgb, currentColor 50%, var(--user-accent, #29c99a) 50%) !important;
 }
+/* === VIVID ACCENT INK (VERIFIED WORKING) === */
+html[data-theme="dark"] :is(h1, h2, h3, h4, p, span, label, small, a, li) {
+  color: color-mix(in srgb, var(--user-accent, #29c99a) 62%, #ffffff) !important;
+  text-shadow: 0 0 18px color-mix(in srgb, var(--user-accent, #29c99a) 28%, transparent);
+}
+
+html[data-theme="dark"] :is(p, small)[class*="slate-400"],
+html[data-theme="dark"] :is(p, small)[class*="zinc-400"] {
+  color: color-mix(in srgb, var(--user-accent, #29c99a) 52%, #cbd5e1) !important;
+}
+
+html[data-accent] :is(button, a)[class*="bg-emerald"],
+html[data-accent] :is(button, a)[class*="btn-jade"],
+html[data-accent] :is(button, a)[class*="btn-accent"] {
+  color: var(--accent-ink, #061012) !important;
+  text-shadow: none !important;
+}
