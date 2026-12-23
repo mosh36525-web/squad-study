@@ -1,3 +1,4 @@
+import { SquadVoiceRoom } from "@/components/SquadVoiceRoom";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { SQUAD_SECTIONS } from "@/config/sections";
@@ -42,6 +43,7 @@ export default function SectionPage({ params }: { params: { slug: string } }) {
           </div>
         ))}
       </div>
+      {section.slug === "squad-multiplayer" && <SquadVoiceRoom />}
     </main>
   );
 }
