@@ -348,3 +348,21 @@ html[data-accent]:not([data-accent="gold"]) :is(button, a, span, div)[class*="ye
   border-color: var(--accent-border) !important;
   color: var(--text-primary, #f8fafc) !important;
 }
+/* === FINAL ACCENT POLISH === */
+html[data-accent]:not([data-accent="mint"]) .live-dot,
+html[data-accent]:not([data-accent="mint"]) [class*="live"] span[class*="rounded-full"] {
+  background-color: var(--user-accent) !important;
+}
+
+html[data-accent]:not([data-accent="gold"]) :is(button, span, div)[style*="#d9b65d"],
+html[data-accent]:not([data-accent="gold"]) :is(button, span, div)[style*="217, 182, 93"],
+html[data-accent]:not([data-accent="gold"]) :is(button, span, div)[style*="f59e0b"],
+html[data-accent]:not([data-accent="gold"]) :is(button, span, div)[style*="eab308"] {
+  background-color: color-mix(in srgb, var(--user-accent) 24%, transparent) !important;
+  border-color: var(--accent-border) !important;
+  color: var(--text-primary, #f8fafc) !important;
+}
+
+html[data-theme="dark"] aside [class*="bg-"] :is(p, span, small) {
+  color: color-mix(in srgb, var(--text-primary, #f8fafc) 82%, #ffffff 18%);
+}
