@@ -155,7 +155,9 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
     } catch {}
   }, [profile.code]);
   useEffect(() => {
-    try { localStorage.setItem('squad.theme.mode.' + profile.code, themeMode); localStorage.setItem('squad.theme.accent.' + profile.code, accentColor); } catch {}
+    try { localStorage.setItem('squad.theme.mode.' + profile.code, themeMode); localStorage.setItem('squad.theme.accent.' + profile.code, accentColor);
+      document.documentElement.style.setProperty('--user-accent', accentColor);
+      document.documentElement.setAttribute('data-theme', themeMode); } catch {}
   }, [themeMode, accentColor, profile.code]);
   const [zen, setZen] = useState(false);
   const [toast, setToast] = useState('');

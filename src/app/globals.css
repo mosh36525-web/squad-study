@@ -108,3 +108,38 @@ body {
 .workspace-tools { grid-template-columns: repeat(4,minmax(0,1fr)); }
 @media (max-width: 1023px) { .workspace-tools { grid-template-columns: repeat(2,minmax(0,1fr)); } }
 @media (max-width: 560px) { .workspace-tools { grid-template-columns: minmax(0,1fr); } }
+
+/* === Full-Page Accent Theme Binding === */
+[data-theme="dark"] {
+  --accent-bg-tint: color-mix(in srgb, var(--user-accent, #29c99a) 13%, #060d10);
+  --accent-surface: color-mix(in srgb, var(--user-accent, #29c99a) 8%, #0b1519);
+  --accent-border: color-mix(in srgb, var(--user-accent, #29c99a) 38%, transparent);
+  --accent-glow: color-mix(in srgb, var(--user-accent, #29c99a) 24%, transparent);
+}
+
+[data-theme="light"] {
+  --accent-bg-tint: color-mix(in srgb, var(--user-accent, #29c99a) 12%, #f4f8f7);
+  --accent-surface: color-mix(in srgb, var(--user-accent, #29c99a) 6%, #ffffff);
+  --accent-border: color-mix(in srgb, var(--user-accent, #29c99a) 35%, transparent);
+  --accent-glow: color-mix(in srgb, var(--user-accent, #29c99a) 18%, transparent);
+}
+
+[data-theme="dark"] .neon-shell,
+[data-theme="dark"] .squad-workspace {
+  background:
+    radial-gradient(900px 520px at 85% -5%, var(--accent-glow), transparent 60%),
+    radial-gradient(700px 460px at 10% 100%, color-mix(in srgb, var(--user-accent, #29c99a) 12%, transparent), transparent 65%),
+    var(--accent-bg-tint);
+}
+
+[data-theme="light"] .neon-shell,
+[data-theme="light"] .squad-workspace {
+  background:
+    radial-gradient(900px 520px at 85% -5%, var(--accent-glow), transparent 60%),
+    var(--accent-bg-tint);
+}
+
+.squad-card-neon {
+  border-color: var(--accent-border) !important;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--user-accent, #29c99a) 12%, transparent), 0 14px 36px -18px var(--accent-glow);
+}
