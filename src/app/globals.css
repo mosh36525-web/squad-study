@@ -193,3 +193,92 @@ html[data-accent="orange"]{ --user-accent: #f29a50; --accent-bg-tint: #150e07; -
 html[data-accent="lime"]  { --user-accent: #a3d65c; --accent-bg-tint: #0d1407; --accent-border: rgba(163, 214, 92, 0.38); }
 html[data-accent="teal"]  { --user-accent: #16b9b0; --accent-bg-tint: #051213; --accent-border: rgba(22, 185, 176, 0.38); }
 html[data-accent="gold"]  { --user-accent: #d9b65d; --accent-bg-tint: #141006; --accent-border: rgba(217, 182, 93, 0.38); }
+/* === RADICAL FULL-PAGE ACCENT TRANSFORM === */
+:root,
+html {
+  --accent-ink: #061012;
+  --accent-soft: color-mix(in srgb, var(--user-accent, #29c99a) 22%, transparent);
+  --accent-border: color-mix(in srgb, var(--user-accent, #29c99a) 55%, transparent);
+  --accent-glow: color-mix(in srgb, var(--user-accent, #29c99a) 34%, transparent);
+  --surface-0: color-mix(in srgb, var(--user-accent, #29c99a) 20%, #05090c);
+  --surface-1: color-mix(in srgb, var(--user-accent, #29c99a) 15%, #0c1419);
+  --surface-2: color-mix(in srgb, var(--user-accent, #29c99a) 24%, #121d24);
+}
+
+html[data-theme="light"] {
+  --accent-ink: #0b1316;
+  --surface-0: color-mix(in srgb, var(--user-accent, #29c99a) 18%, #eef4f3);
+  --surface-1: color-mix(in srgb, var(--user-accent, #29c99a) 12%, #ffffff);
+  --surface-2: color-mix(in srgb, var(--user-accent, #29c99a) 22%, #e6efed);
+}
+
+html[data-theme="dark"] body,
+html[data-theme="dark"] [data-theme="dark"],
+html[data-theme="dark"] main,
+html[data-theme="dark"] aside,
+html[data-theme="dark"] header,
+html[data-theme="dark"] nav {
+  background-color: var(--surface-0) !important;
+}
+
+html[data-theme="light"] body,
+html[data-theme="light"] [data-theme="light"],
+html[data-theme="light"] main,
+html[data-theme="light"] aside,
+html[data-theme="light"] header,
+html[data-theme="light"] nav {
+  background-color: var(--surface-0) !important;
+}
+
+/* Cards, panels, sheets, bento boxes */
+html[data-theme="dark"] .card,
+html[data-theme="dark"] .panel,
+html[data-theme="dark"] .sheet,
+html[data-theme="dark"] .squad-card-neon,
+html[data-theme="dark"] [class*="card"],
+html[data-theme="dark"] [class*="panel"],
+html[data-theme="dark"] [class*="glass"] {
+  background:
+    radial-gradient(650px 260px at 90% 0%, var(--accent-soft), transparent 70%),
+    linear-gradient(180deg, var(--surface-2), var(--surface-1)) !important;
+  border-color: var(--accent-border) !important;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--user-accent, #29c99a) 18%, transparent), 0 18px 42px -20px var(--accent-glow) !important;
+}
+
+/* Primary & secondary accent buttons, pills, active tabs */
+button[class*="btn-jade"],
+button[class*="btn-accent"],
+button[class*="bg-emerald"],
+button[class*="bg-teal"],
+a[class*="bg-emerald"],
+[data-active="true"],
+[aria-pressed="true"] {
+  background-color: var(--user-accent, #29c99a) !important;
+  border-color: var(--user-accent, #29c99a) !important;
+  color: var(--accent-ink) !important;
+}
+
+/* Gold/amber buttons & badges inside squad cards */
+button[class*="bg-amber"],
+button[class*="bg-yellow"],
+span[class*="bg-amber"],
+span[class*="bg-yellow"],
+[class*="border-emerald"],
+[class*="border-teal"] {
+  border-color: var(--accent-border) !important;
+}
+
+/* SVG rings / progress strokes (timer circle) */
+svg circle[stroke]:not([stroke="none"]) {
+  stroke: var(--user-accent, #29c99a) !important;
+}
+
+/* Explicit palette overrides for browsers without color-mix */
+html[data-accent="purple"] { --user-accent: #9670ed; --surface-0: #120c24; --surface-1: #1c1336; --surface-2: #281b4d; }
+html[data-accent="gold"]   { --user-accent: #d9b65d; --surface-0: #1d1607; --surface-1: #2b210b; --surface-2: #3d2f10; }
+html[data-accent="ice"]    { --user-accent: #39bceb; --surface-0: #071924; --surface-1: #0c2638; --surface-2: #12364f; }
+html[data-accent="rose"]   { --user-accent: #e77bb5; --surface-0: #220b19; --surface-1: #331126; --surface-2: #4a1837; }
+html[data-accent="orange"] { --user-accent: #f29a50; --surface-0: #221307; --surface-1: #331d0b; --surface-2: #4a2a10; }
+html[data-accent="lime"]   { --user-accent: #a3d65c; --surface-0: #141f08; --surface-1: #1f300c; --surface-2: #2d4512; }
+html[data-accent="teal"]   { --user-accent: #16b9b0; --surface-0: #061d1c; --surface-1: #0a2c2b; --surface-2: #0f3f3d; }
+html[data-accent="mint"]   { --user-accent: #29c99a; --surface-0: #071d17; --surface-1: #0c2c23; --surface-2: #124033; }
