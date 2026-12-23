@@ -366,3 +366,29 @@ html[data-accent]:not([data-accent="gold"]) :is(button, span, div)[style*="eab30
 html[data-theme="dark"] aside [class*="bg-"] :is(p, span, small) {
   color: color-mix(in srgb, var(--text-primary, #f8fafc) 82%, #ffffff 18%);
 }
+/* === FORCE TEXT BLEND WITH ACTIVE ACCENT === */
+html[data-theme="dark"] :is(h1, h2, h3, h4, p, span, label, small, div, a, button, li)[class*="text-white"],
+html[data-theme="dark"] :is(h1, h2, h3, h4, p, span, label, small, div, a, button, li)[class*="text-slate-"],
+html[data-theme="dark"] :is(h1, h2, h3, h4, p, span, label, small, div, a, button, li)[class*="text-gray-"],
+html[data-theme="dark"] :is(h1, h2, h3, h4, p, span, label, small, div, a, button, li)[class*="text-zinc-"] {
+  color: color-mix(in srgb, var(--user-accent, #29c99a) 28%, #f8fafc) !important;
+}
+
+html[data-theme="dark"] :is(p, span, small, div)[class*="text-slate-400"],
+html[data-theme="dark"] :is(p, span, small, div)[class*="text-slate-500"],
+html[data-theme="dark"] :is(p, span, small, div)[class*="text-zinc-400"] {
+  color: color-mix(in srgb, var(--user-accent, #29c99a) 48%, #cbd5e1) !important;
+}
+
+/* Keep high-contrast ink inside solid accent buttons */
+html[data-accent] :is(button, a)[class*="bg-emerald"],
+html[data-accent] :is(button, a)[class*="btn-jade"],
+html[data-accent] :is(button, a)[class*="btn-accent"] {
+  color: var(--accent-ink, #061012) !important;
+}
+
+/* Light mode text blend */
+html[data-theme="light"] :is(h1, h2, h3, h4, p, span, label, small, div, a, button, li)[class*="text-slate-"],
+html[data-theme="light"] :is(h1, h2, h3, h4, p, span, label, small, div, a, button, li)[class*="text-gray-"] {
+  color: color-mix(in srgb, var(--user-accent, #29c99a) 42%, #0f172a) !important;
+}
