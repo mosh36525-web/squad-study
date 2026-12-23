@@ -514,17 +514,21 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
 
   const everyone = [{ id: profile.code, name: `${profile.name} ${lang === "ar" ? "(أنت)" : "(you)"}`, avatar: profile.avatar, status: lang === 'ar' && (!room.status || room.status === 'studying') ? 'يذاكر' : room.status, hand: room.hand, voice: room.voice }, ...peers];
   const liveCard = (
-    <Card title="الشلة المباشرة" icon="🎙️" className="h-full" right={<span className="chip">{room.link === 'cloud' ? '🟢 Live' : '🟡 Local'}</span>}>
-      <ul className="mb-3 max-h-64 space-y-2 overflow-y-auto">
+    <Card title="الشلة أونلاين الآن" icon="👥" className="h-full squad-card-neon" right={<span className="chip">{everyone.length} Online</span>}>
+      <div className="mb-3 flex gap-2.5 overflow-x-auto pb-1">
         {everyone.map((p) => (
-          <li key={p.id} className="flex items-center gap-3 rounded-xl bg-white/[.04] p-2">
-            <Av src={p.avatar} size={34} />
-            <div className="min-w-0 flex-1"><p className="truncate text-sm font-medium">{p.name}</p><p className="text-xs text-slate-400">{p.status}</p></div>
-            {p.hand && <span title="Hand raised">✋</span>}{p.voice && <span className="text-emerald-300" title="In voice">🎙️</span>}
-          </li>
+          <div key={p.id} className="flex w-24 shrink-0 flex-col items-center rounded-2xl border border-white/[.08] bg-white/[.04] p-2.5 text-center">
+            <div className="relative">
+              <Av src={p.avatar} size={46} />
+              {p.voice && <span className="absolute -bottom-1 -end-1 rounded-full bg-emerald-500/90 px-1 text-[10px]" title="In voice">🎙️</span>}
+              {p.hand && <span className="absolute -top-1 -start-1 text-xs" title="Hand raised">✋</span>}
+            </div>
+            <p className="mt-1.5 w-full truncate text-xs font-semibold">{p.name}</p>
+            <p className="w-full truncate text-[11px] text-emerald-300/90">{p.status}</p>
+          </div>
         ))}
-        {peers.length === 0 && <li className="px-1 text-xs text-slate-500">{lang === 'ar' ? 'لا يوجد أحد هنا حالياً. شارك رابط التطبيق مع الشلة.' : 'Nobody else is here yet. Share the app link with your squad.'}</li>}
-      </ul>
+        {peers.length === 0 && <p className="px-1 py-2 text-xs text-slate-400">{lang === 'ar' ? 'لا يوجد أحد هنا حالياً. شارك رابط التطبيق مع الشلة.' : 'Nobody else is here yet. Share the app link with your squad.'}</p>}
+      </div>
       <div className="flex flex-wrap items-center gap-2">
         <button className={room.voice ? 'btn-gold' : 'btn-jade'} onClick={async () => { const ok = await room.toggleVoice(); if (!ok) notify('تعذر تشغيل المايك. اسمح بصلاحية الميكروفون من المتصفح.'); }}>{room.voice ? '📵 خروج من الصوت' : '🎙️ دخول الصوت'}</button>
         {room.voice && <button className="btn-ghost" onClick={room.toggleMute}>{room.muted ? '🔇 Unmute' : '🎤 Mute'}</button>}
@@ -562,12 +566,20 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
         </>
       )}
 
-                  <header dir={lang === 'ar' ? 'rtl' : 'ltr'} className="flex items-center justify-between gap-2 rounded-2xl border border-white/[.07] bg-white/[.03] px-3 py-2">
-              <button type="button" className="btn-ghost !px-2.5" onClick={() => setMenu(true)} aria-label="Menu">☰</button>
-              <img src="/icon.png?v=2" alt="Squad Study" className="h-8 w-8 rounded-xl object-cover border border-white/10" />
-              <span className="hidden font-bold tracking-tight sm:inline">Squad Study</span>
-              <div className="ms-auto flex items-center gap-1.5 sm:gap-2">
-                <span className="chip text-amber-300">🔥 {streak}<span className="hidden sm:inline">&nbsp;{T('streak')}</span></span>
+                  <header dir={lang === 'ar' ? 'rtl' : 'ltr'} className="squad-card-neon mx-auto mt-3 flex w-full max-w-7xl flex-wrap items-center justify-between gap-2.5 rounded-2xl bg-white/[.04] px-3.5 py-2.5">
+              <div className="flex items-center gap-2.5">
+                <button type="button" className="btn-ghost !px-2.5" onClick={() => setMenu(true)} aria-label="Menu">☰</button>
+                <img src="/icon.png?v=2" alt="Squad Study" className="h-9 w-9 rounded-xl border border-white/15 object-cover" />
+                <div className="leading-tight">
+                  <p className="text-sm font-bold tracking-tight">Squad Study</p>
+                  <p className="text-[11px] text-slate-400">{profile.name} · Lv.{level}</p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="chip text-amber-300">🔥 {streak} <span className="hidden sm:inline">{T('streak')}</span></span>
+                <span className="chip text-emerald-300">👑 +{profile.xp} XP</span>
+                <span className="chip hidden text-cyan-300 md:inline-flex">🟢 {everyone.length} Online</span>
+                <button type="button" className="btn-ghost !px-2.5 text-xs" onClick={() => setPanel('settings')} aria-label={T('settings')}>🎨 {lang === 'ar' ? 'المظهر' : 'Theme'}</button>
                 <button type="button" onClick={() => setPanel('settings')} aria-label={T('settings')}><Av src={profile.avatar} size={34} /></button>
               </div>
             </header>
