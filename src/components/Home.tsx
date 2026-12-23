@@ -148,6 +148,24 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
   const [accentColor, setAccentColor] = useState('#29c99a');
   useEffect(() => {
     try {
+      const paletteMap: Record<string, string> = {
+        '#29c99a': 'mint',
+        '#39bceb': 'ice',
+        '#9670ed': 'purple',
+        '#e77bb5': 'rose',
+        '#f29a50': 'orange',
+        '#a3d65c': 'lime',
+        '#16b9b0': 'teal',
+        '#d9b65d': 'gold',
+      };
+      const key = accentColor.toLowerCase();
+      document.documentElement.style.setProperty('--user-accent', accentColor);
+      document.documentElement.setAttribute('data-theme', themeMode);
+      document.documentElement.setAttribute('data-accent', paletteMap[key] || 'mint');
+    } catch {}
+  }, [accentColor, themeMode]);
+  useEffect(() => {
+    try {
       const savedMode = localStorage.getItem('squad.theme.mode.' + profile.code);
       const savedAccent = localStorage.getItem('squad.theme.accent.' + profile.code);
       if (savedMode === 'light' || savedMode === 'dark') setThemeMode(savedMode);

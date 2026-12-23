@@ -143,3 +143,53 @@ body {
   border-color: var(--accent-border) !important;
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--user-accent, #29c99a) 12%, transparent), 0 14px 36px -18px var(--accent-glow);
 }
+/* === Global Page Accent Override === */
+html,
+body {
+  background-color: var(--accent-bg-tint, #060d10);
+  transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+[data-theme="dark"] .card,
+[data-theme="dark"] .panel,
+[data-theme="dark"] .sheet,
+[data-theme="dark"] [class*="glass"],
+[data-theme="dark"] [class*="squad-card"] {
+  border-color: var(--accent-border, rgba(41, 201, 154, 0.35));
+  background-image: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--user-accent, #29c99a) 10%, rgba(11, 21, 25, 0.94)),
+    rgba(6, 13, 16, 0.96)
+  );
+}
+
+[data-theme="light"] .card,
+[data-theme="light"] .panel,
+[data-theme="light"] .sheet,
+[data-theme="light"] [class*="glass"],
+[data-theme="light"] [class*="squad-card"] {
+  border-color: var(--accent-border, rgba(41, 201, 154, 0.35));
+  background-image: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--user-accent, #29c99a) 8%, #ffffff),
+    #f4f8f7
+  );
+}
+
+.btn-jade,
+.btn-accent,
+[data-accent-fill="true"] {
+  background-color: var(--user-accent, #29c99a) !important;
+  border-color: color-mix(in srgb, var(--user-accent, #29c99a) 75%, #ffffff) !important;
+  color: #061012 !important;
+}
+
+/* Explicit fallback per palette key */
+html[data-accent="mint"]  { --user-accent: #29c99a; --accent-bg-tint: #061210; --accent-border: rgba(41, 201, 154, 0.38); }
+html[data-accent="ice"]   { --user-accent: #39bceb; --accent-bg-tint: #061016; --accent-border: rgba(57, 188, 235, 0.38); }
+html[data-accent="purple"]{ --user-accent: #9670ed; --accent-bg-tint: #0d0917; --accent-border: rgba(150, 112, 237, 0.38); }
+html[data-accent="rose"]  { --user-accent: #e77bb5; --accent-bg-tint: #150911; --accent-border: rgba(231, 123, 181, 0.38); }
+html[data-accent="orange"]{ --user-accent: #f29a50; --accent-bg-tint: #150e07; --accent-border: rgba(242, 154, 80, 0.38); }
+html[data-accent="lime"]  { --user-accent: #a3d65c; --accent-bg-tint: #0d1407; --accent-border: rgba(163, 214, 92, 0.38); }
+html[data-accent="teal"]  { --user-accent: #16b9b0; --accent-bg-tint: #051213; --accent-border: rgba(22, 185, 176, 0.38); }
+html[data-accent="gold"]  { --user-accent: #d9b65d; --accent-bg-tint: #141006; --accent-border: rgba(217, 182, 93, 0.38); }
