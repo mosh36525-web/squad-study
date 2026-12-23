@@ -1,4 +1,5 @@
 'use client';
+import { SectionsNav } from "./SectionsNav";
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AiCtx, Member, Profile } from '@/lib/types';
 import { fileToDataUrl } from '@/lib/img';
@@ -572,6 +573,7 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
               <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-cyan-400" style={{ width: `${Math.round(pctXp * 100)}%` }} /></div>
             </div>
             <nav className="space-y-1">{NAV.map((n) => <button key={n.label} onClick={n.act} className="workspace-nav-item"><span className="text-lg">{n.icon}</span><span>{n.label}</span></button>)}</nav>
+            <div className="mt-4 border-t border-white/10 pt-3"><SectionsNav compact /></div>
             <div className="mt-auto rounded-xl border border-white/10 bg-white/[.03] p-3 text-[11px] text-slate-400"><span className="me-1 inline-block h-2 w-2 rounded-full bg-emerald-400" />{room.link === 'cloud' ? 'Live · Cloud sync' : 'Local mode'} · {supabase ? 'Supabase connected' : 'Local only'}</div>
           </aside>
         </>
