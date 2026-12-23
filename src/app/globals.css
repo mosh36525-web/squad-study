@@ -429,3 +429,18 @@ html[data-accent] :is(button, a)[class*="btn-accent"] {
   color: var(--accent-ink, #061012) !important;
   text-shadow: none !important;
 }
+/* === NO BLACK FRAME === */
+html[data-accent] :is(main, section, article, aside, header, nav, div, button)[class*="border-black"],
+html[data-accent] :is(main, section, article, aside, header, nav, div, button)[class*="ring-black"],
+html[data-accent] :is(main, section, article, aside, header, nav, div, button)[style*="0, 0, 0"],
+html[data-accent] :is(main, section, article, aside, header, nav, div, button)[style*="#000"] {
+  border-color: color-mix(in srgb, var(--user-accent, #29c99a) 35%, transparent) !important;
+  --tw-ring-color: transparent !important;
+}
+
+html[data-theme="dark"] [class*="card"],
+html[data-theme="dark"] [class*="panel"],
+html[data-theme="dark"] [class*="glass"],
+html[data-theme="dark"] section[class*="rounded"] {
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--user-accent, #29c99a) 22%, transparent) !important;
+}
