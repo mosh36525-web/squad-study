@@ -144,6 +144,19 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
   const amb = useAmbient();
   const [panel, setPanel] = useState<Panel>(null);
   const [menu, setMenu] = useState(false);
+  const [themeMode, setThemeMode] = useState<'dark' | 'light'>('dark');
+  const [accentColor, setAccentColor] = useState('#29c99a');
+  useEffect(() => {
+    try {
+      const savedMode = localStorage.getItem('squad.theme.mode.' + profile.code);
+      const savedAccent = localStorage.getItem('squad.theme.accent.' + profile.code);
+      if (savedMode === 'light' || savedMode === 'dark') setThemeMode(savedMode);
+      if (savedAccent && /^#[0-9a-f]{6}$/i.test(savedAccent)) setAccentColor(savedAccent);
+    } catch {}
+  }, [profile.code]);
+  useEffect(() => {
+    try { localStorage.setItem('squad.theme.mode.' + profile.code, themeMode); localStorage.setItem('squad.theme.accent.' + profile.code, accentColor); } catch {}
+  }, [themeMode, accentColor, profile.code]);
   const [zen, setZen] = useState(false);
   const [toast, setToast] = useState('');
   const [online, setOnline] = useState(true);
@@ -523,7 +536,7 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
   );
 
   return (
-    <div className="min-h-screen">
+    <div data-theme={themeMode} style={{ ['--user-accent' as string]: accentColor }} className={`min-h-screen squad-theme ${themeMode === 'light' ? 'theme-light' : 'theme-dark'}`}>
       {!zen && (
         <>
           {menu && <div className="fixed inset-0 z-30 bg-black/50" onClick={() => setMenu(false)} />}
@@ -668,7 +681,29 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
       )}
       {panel === 'settings' && (
         <Sheet title={`⚙️ ${T('settings')}`} onClose={() => setPanel(null)}>
-          <div className="space-y-3">
+          <div className="space-y-4">
+            <section className="rounded-2xl border border-white/10 bg-white/[.04] p-3">
+              <h3 className="mb-2 text-sm font-bold">🎨 تخصيص شكل Squad Study</h3>
+              <p className="mb-3 text-xs text-slate-400">اختار لونك المفضل، وسيتم حفظه على هذا الجهاز.</p>
+              <div className="mb-3 flex flex-wrap gap-2">
+                {[
+                  { name: 'Mint', color: '#29c99a' }, { name: 'Ice', color: '#39bceb' },
+                  { name: 'Purple', color: '#9670ed' }, { name: 'Rose', color: '#e77bb5' },
+                  { name: 'Orange', color: '#f29a50' }, { name: 'Lime', color: '#a3d65c' },
+                  { name: 'Teal', color: '#16b9b0' }, { name: 'Gold', color: '#d9b65d' },
+                ].map((item) => (
+                  <button key={item.color} type="button" title={item.name} aria-label={item.name}
+                    onClick={() => setAccentColor(item.color)}
+                    className={`h-9 w-9 rounded-full border-2 transition ${accentColor === item.color ? 'scale-110 border-white ring-2 ring-white/20' : 'border-white/10'}`}
+                    style={{ backgroundColor: item.color }} />
+                ))}
+              </div>
+              <div className="flex items-center gap-2">
+                <button type="button" className={themeMode === 'dark' ? 'btn-jade' : 'btn-ghost'} onClick={() => setThemeMode('dark')}>🌙 Dark</button>
+                <button type="button" className={themeMode === 'light' ? 'btn-jade' : 'btn-ghost'} onClick={() => setThemeMode('light')}>☀️ Light</button>
+                <span className="ms-auto text-xs text-slate-400">{accentColor}</span>
+              </div>
+            </section>
             <p className="text-sm">Your Student Code: <button className="chip text-base text-cyan-300" onClick={() => { void navigator.clipboard.writeText(profile.code); notify('Code copied'); }}>{profile.code} 📋</button></p>
             <p className="text-xs text-slate-400">Use this code on any device to restore your profile.</p>
             <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-white/5 p-3">

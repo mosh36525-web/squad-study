@@ -1,4 +1,4 @@
-@tailwind base;
+﻿@tailwind base;
 @tailwind components;
 @tailwind utilities;
 
@@ -35,3 +35,69 @@ body {
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 @keyframes pop { from { transform: translateY(8px) scale(.96); opacity: 0 } to { transform: none; opacity: 1 } }
 .pop { animation: pop .25s ease-out; }
+
+/* User-selectable appearance; the original Squad Study layout remains intact. */
+.squad-theme { --accent: var(--user-accent, #29c99a); }
+.squad-theme .btn-jade { background: var(--accent); color: #071321; }
+.squad-theme .text-emerald-300, .squad-theme .text-emerald-400 { color: var(--accent) !important; }
+.squad-theme.theme-light { color-scheme: light; background-color: #f2f7f8; color: #172b35; background-image: radial-gradient(55rem 32rem at 5% -10%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 65%); }
+.squad-theme.theme-light .glass, .squad-theme.theme-light .bg-ink-2\/95, .squad-theme.theme-light .bg-slate-900\/70, .squad-theme.theme-light .bg-slate-950\/95 { background: rgba(255,255,255,.94) !important; color: #172b35 !important; border-color: rgba(23,43,53,.12) !important; }
+.squad-theme.theme-light .text-white, .squad-theme.theme-light .text-slate-100, .squad-theme.theme-light .text-slate-200 { color: #172b35 !important; }
+.squad-theme.theme-light .text-slate-300, .squad-theme.theme-light .text-slate-400 { color: #647985 !important; }
+.squad-theme.theme-light .bg-white\/\[.04\], .squad-theme.theme-light .bg-white\/5, .squad-theme.theme-light .bg-slate-950\/70 { background: rgba(20,55,70,.055) !important; }
+.squad-theme.theme-light .input { background: #fff; color: #172b35; border-color: #d5e1e7; }
+.squad-theme.theme-light .btn-ghost { color: #28414d; border-color: #d6e2e8; background: #fff; }
+@media (prefers-reduced-motion: no-preference) { .squad-theme button { transition: background-color .2s ease, border-color .2s ease, transform .2s ease, box-shadow .2s ease; } .squad-theme button:hover { transform: translateY(-1px); } }
+
+
+/* Squad Study theme polish: per-account accent + usable light appearance. */
+.squad-theme {
+  --squad-accent: var(--user-accent, #29c99a);
+  --squad-accent-soft: color-mix(in srgb, var(--squad-accent) 16%, transparent);
+}
+.squad-theme .btn-jade {
+  background: var(--squad-accent) !important;
+  background-image: none !important;
+  color: #071321 !important;
+}
+.squad-theme .text-emerald-300,
+.squad-theme .text-emerald-400 { color: var(--squad-accent) !important; }
+.squad-theme .bg-emerald-400 { background-color: var(--squad-accent) !important; }
+.squad-theme .border-emerald-400,
+.squad-theme .border-emerald-400\/80 { border-color: var(--squad-accent) !important; }
+.squad-theme.theme-light {
+  color-scheme: light;
+  min-height: 100vh;
+  background: #f2f7fa;
+  color: #172b38;
+  background-image: radial-gradient(55rem 32rem at 5% -10%, var(--squad-accent-soft), transparent 65%);
+}
+.squad-theme.theme-light header,
+.squad-theme.theme-light .glass,
+.squad-theme.theme-light [class*="bg-ink-2"],
+.squad-theme.theme-light [class*="bg-slate-900"],
+.squad-theme.theme-light [class*="bg-slate-950"] {
+  background-color: rgba(255,255,255,.94) !important;
+  color: #172b38;
+  border-color: rgba(23,43,56,.12) !important;
+  box-shadow: 0 8px 28px rgba(22,48,64,.07);
+}
+.squad-theme.theme-light .text-white,
+.squad-theme.theme-light .text-slate-100,
+.squad-theme.theme-light .text-slate-200,
+.squad-theme.theme-light .text-slate-300 { color: #203746 !important; }
+.squad-theme.theme-light .text-slate-400,
+.squad-theme.theme-light .text-slate-500 { color: #667d89 !important; }
+.squad-theme.theme-light [class*="bg-white/5"],
+.squad-theme.theme-light [class*="bg-white/[.04]"],
+.squad-theme.theme-light [class*="bg-white/10"] { background-color: rgba(25,65,85,.055) !important; }
+.squad-theme.theme-light .input,
+.squad-theme.theme-light select { background: #fff !important; color: #172b38 !important; border-color: #d4e0e7 !important; }
+.squad-theme.theme-light .btn-ghost { background: #fff !important; color: #28414d !important; border-color: #d5e1e7 !important; }
+.squad-theme.theme-light .chip { background: rgba(25,65,85,.06); color: #28414d; border-color: rgba(25,65,85,.12); }
+@media (prefers-reduced-motion: no-preference) {
+  .squad-theme button { transition: background-color .2s ease, border-color .2s ease, transform .2s ease, box-shadow .2s ease; }
+  .squad-theme button:hover { transform: translateY(-1px); }
+  .squad-theme .glass { animation: squad-enter .32s ease both; }
+}
+@keyframes squad-enter { from { opacity: .86; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
