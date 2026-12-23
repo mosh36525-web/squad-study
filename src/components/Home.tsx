@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AiCtx, Member, Profile } from '@/lib/types';
 import { fileToDataUrl } from '@/lib/img';
@@ -13,6 +13,9 @@ import { effStreak, fmt, lvl, lvlBase, today, uid, ymd } from '@/lib/util';
 import { Av, Card, Ring, Sheet } from './ui';
 import RoomPanel from './RoomPanel';
 import { AiPanel, Quiz } from './Ai';
+import StudyModesTimer from './StudyModesTimer';
+import MyDeskTools from './MyDeskTools';
+import FloatingStudyBar from './FloatingStudyBar';
 
 type Data = {
   log: Record<string, number>;
@@ -712,6 +715,11 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
           </div>
         </Sheet>
       )}
+            <div className="mx-auto mt-6 mb-24 grid max-w-5xl gap-4 px-4 lg:grid-cols-2">
+        <StudyModesTimer />
+        <MyDeskTools />
+      </div>
+      <FloatingStudyBar onOpenAi={() => setPanel('ai')} />
       {toast && <div className="pop fixed bottom-5 start-1/2 z-[60] -translate-x-1/2 rounded-full border border-white/15 bg-ink-2/95 px-4 py-2 text-sm shadow-xl">{toast}</div>}
     </div>
   );
