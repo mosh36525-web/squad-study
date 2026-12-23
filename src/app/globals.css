@@ -392,3 +392,23 @@ html[data-theme="light"] :is(h1, h2, h3, h4, p, span, label, small, div, a, butt
 html[data-theme="light"] :is(h1, h2, h3, h4, p, span, label, small, div, a, button, li)[class*="text-gray-"] {
   color: color-mix(in srgb, var(--user-accent, #29c99a) 42%, #0f172a) !important;
 }
+/* === DEEP TYPOGRAPHY ACCENT BLEND === */
+html[data-theme="dark"] :is(h1, h2, h3, h4, p, span, label, small, a, button, li, div) {
+  --ink-mix: color-mix(in srgb, var(--user-accent, #29c99a) 26%, #f8fafc);
+}
+
+html[data-theme="dark"] :is(h1, h2, h3, h4, p, span, label, small, a, li):not([class*="bg-emerald"]):not([class*="btn-jade"]):not([class*="btn-accent"]) {
+  color: color-mix(in srgb, currentColor 55%, var(--user-accent, #29c99a) 45%) !important;
+}
+
+/* Keep solid accent buttons legible */
+html[data-accent] :is(button, a)[class*="bg-emerald"],
+html[data-accent] :is(button, a)[class*="btn-jade"],
+html[data-accent] :is(button, a)[class*="btn-accent"] {
+  color: var(--accent-ink, #061012) !important;
+}
+
+/* Light mode blend */
+html[data-theme="light"] :is(h1, h2, h3, h4, p, span, label, small, a, li):not([class*="bg-emerald"]):not([class*="btn-jade"]):not([class*="btn-accent"]) {
+  color: color-mix(in srgb, currentColor 50%, var(--user-accent, #29c99a) 50%) !important;
+}
