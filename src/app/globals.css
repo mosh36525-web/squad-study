@@ -1,4 +1,4 @@
-﻿@tailwind base;
+@tailwind base;
 @tailwind components;
 @tailwind utilities;
 
@@ -101,3 +101,18 @@ body {
   .squad-theme .glass { animation: squad-enter .32s ease both; }
 }
 @keyframes squad-enter { from { opacity: .86; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+
+/* Squad Study Neon Reference Polish */
+.squad-neon-shell {
+  background:
+    radial-gradient(900px 420px at 85% -5%, color-mix(in srgb, var(--user-accent, #10b981) 18%, transparent), transparent 60%),
+    radial-gradient(700px 380px at 10% 100%, rgba(14, 165, 233, 0.12), transparent 60%);
+}
+.squad-card-neon {
+  border: 1px solid color-mix(in srgb, var(--user-accent, #10b981) 28%, rgba(255, 255, 255, 0.10));
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+.squad-theme.theme-light .squad-card-neon {
+  border-color: color-mix(in srgb, var(--user-accent, #0d9488) 26%, rgba(23, 43, 56, 0.12));
+  box-shadow: 0 10px 26px rgba(22, 48, 64, 0.08);
+}
