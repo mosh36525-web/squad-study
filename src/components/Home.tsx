@@ -426,9 +426,9 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
   const timerCard = (
     <Card title={T('focus')} icon="⏱️" id="timer" className={zen ? 'mx-auto w-full max-w-xl' : 'h-full'}
       right={zen ? <button className="btn-ghost" onClick={() => setZen(false)}>✕ {T('zen')}</button> : undefined}>
-      <div className="mb-5 flex rounded-xl bg-white/5 p-1">
+      <div className="mb-5 flex flex-wrap gap-1.5 rounded-xl bg-white/5 p-1">
         {(['stopwatch', 'pomodoro', 'room'] as const).map((k) => (
-          <button key={k} className={`flex-1 rounded-lg px-2 py-1.5 text-xs font-semibold transition sm:text-sm ${tab === k ? 'bg-gradient-to-br from-emerald-400 to-teal-500 text-ink' : 'text-slate-300 hover:bg-white/5'}`}
+          <button key={k} className={`min-w-[96px] flex-1 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-semibold transition sm:text-sm ${tab === k ? 'bg-gradient-to-br from-emerald-400 to-teal-500 text-ink' : 'text-slate-300 hover:bg-white/5'}`}
             onClick={() => { setTab(k); if (k !== 'room' && !pt.running) setPt((prev) => ({ ...prev, mode: k })); }}>
             {k === 'stopwatch' ? 'مؤقت تصاعدي' : k === 'pomodoro' ? 'جلسات تركيز' : 'بومودورو الشلة'}
           </button>
@@ -512,7 +512,7 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
     </Card>
   );
 
-  const everyone = [{ id: profile.code, name: `${profile.name} (you)`, avatar: profile.avatar, status: room.status, hand: room.hand, voice: room.voice }, ...peers];
+  const everyone = [{ id: profile.code, name: `${profile.name} ${lang === "ar" ? "(أنت)" : "(you)"}`, avatar: profile.avatar, status: lang === 'ar' && (!room.status || room.status === 'studying') ? 'يذاكر' : room.status, hand: room.hand, voice: room.voice }, ...peers];
   const liveCard = (
     <Card title="الشلة المباشرة" icon="🎙️" className="h-full" right={<span className="chip">{room.link === 'cloud' ? '🟢 Live' : '🟡 Local'}</span>}>
       <ul className="mb-3 max-h-64 space-y-2 overflow-y-auto">
