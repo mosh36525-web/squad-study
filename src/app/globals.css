@@ -327,3 +327,24 @@ html[data-accent]:not([data-accent="gold"]) [class*="text-amber"] {
   border-color: var(--accent-border) !important;
   color: var(--text-primary) !important;
 }
+/* === HARD OVERRIDE FOR STUBBORN CHIPS & TABS === */
+html[data-accent]:not([data-accent="mint"]) :is(button, a, span, div)[class*="emerald"],
+html[data-accent]:not([data-accent="mint"]) :is(button, a, span, div)[class*="teal"],
+html[data-accent]:not([data-accent="mint"]) :is(button, a, span, div)[class*="jade"] {
+  --tw-gradient-from: var(--user-accent) !important;
+  --tw-gradient-to: color-mix(in srgb, var(--user-accent) 70%, #000000) !important;
+  background-image: none !important;
+  background-color: var(--user-accent) !important;
+  border-color: var(--accent-border) !important;
+  color: var(--accent-ink) !important;
+}
+
+html[data-accent]:not([data-accent="gold"]) :is(button, a, span, div)[class*="amber"],
+html[data-accent]:not([data-accent="gold"]) :is(button, a, span, div)[class*="yellow"] {
+  --tw-gradient-from: color-mix(in srgb, var(--user-accent) 28%, transparent) !important;
+  --tw-gradient-to: color-mix(in srgb, var(--user-accent) 14%, transparent) !important;
+  background-image: none !important;
+  background-color: color-mix(in srgb, var(--user-accent) 22%, transparent) !important;
+  border-color: var(--accent-border) !important;
+  color: var(--text-primary, #f8fafc) !important;
+}
