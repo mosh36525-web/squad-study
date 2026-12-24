@@ -67,7 +67,7 @@ export const SQUAD_SECTIONS: StudySection[] = [
     titleEn: "Analytics & Growth",
     summaryAr: "إحصائيات المذاكرة، خريطة النشاط، متابعة التقدم، واكتشاف نقاط الضعف والتوصيات.",
     route: "/sections/analytics-growth",
-    status: "planned",
+    status: "in-progress",
     features: ["إحصائيات المذاكرة", "خريطة النشاط", "متابعة التقدم", "اكتشاف نقاط الضعف", "التوصيات"],
   },
   {

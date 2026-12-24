@@ -1,6 +1,7 @@
 import { SquadVoiceRoom } from "@/components/SquadVoiceRoom";
 import { AiLabPanel } from "@/components/AiLabPanel";
 import { NotificationsOfflinePanel } from "@/components/NotificationsOfflinePanel";
+import { AnalyticsGrowthPanel } from "@/components/AnalyticsGrowthPanel";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { SQUAD_SECTIONS } from "@/config/sections";
@@ -48,6 +49,7 @@ export default function SectionPage({ params }: { params: { slug: string } }) {
       {section.slug === "squad-multiplayer" && <SquadVoiceRoom />}
       {section.slug === "ai-lab" && <AiLabPanel />}
       {section.slug === "notifications-offline" && <NotificationsOfflinePanel />}
+      {section.slug === "analytics-growth" && <AnalyticsGrowthPanel />}
     </main>
   );
 }
