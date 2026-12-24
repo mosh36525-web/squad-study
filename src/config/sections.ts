@@ -97,7 +97,7 @@ export const SQUAD_SECTIONS: StudySection[] = [
     titleEn: "Mobile & Localization",
     summaryAr: "تحسين الموبايل والتابلت، تعدد اللغات، وإمكانية الوصول.",
     route: "/sections/mobile-localization",
-    status: "planned",
+    status: "in-progress",
     features: ["تحسين الموبايل والتابلت", "تعدد اللغات", "إمكانية الوصول"],
   },
   {
