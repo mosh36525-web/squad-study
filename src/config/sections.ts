@@ -47,7 +47,7 @@ export const SQUAD_SECTIONS: StudySection[] = [
     titleEn: "Social & Competition",
     summaryAr: "الأصدقاء، المنشورات، التحديات، ترتيب الطلاب، الحروب بين الفرق، ونظام المستويات.",
     route: "/sections/social-competition",
-    status: "planned",
+    status: "in-progress",
     features: ["الأصدقاء", "المنشورات", "التحديات", "ترتيب الطلاب", "الحروب بين الفرق", "نظام المستويات"],
   },
   {
