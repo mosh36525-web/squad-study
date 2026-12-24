@@ -6,7 +6,7 @@ import { SQUAD_SECTIONS } from "@/config/sections";
 
 const STATUS_BADGE: Record<string, string> = {
   ready: "جاهز",
-  "in-progress": "قيد التطوير",
+  "in-progress": "مُفعّل",
   planned: "مخطط",
 };
 
