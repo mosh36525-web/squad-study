@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import {
   Activity, AlarmClock, ArrowLeft, ArrowUpLeft, Award, Bell, BookOpen, Brain,
@@ -65,6 +65,44 @@ export default function HomePage() {
   const [toast, setToast] = useState("");
   const [showAllTasks, setShowAllTasks] = useState(false);
   const [roomJoined, setRoomJoined] = useState(false);
+
+  const [hydrated, setHydrated] = useState(false);
+
+  useEffect(() => {
+    try {
+      const savedTasks = localStorage.getItem("squad_study_tasks_v1");
+      const savedNotes = localStorage.getItem("squad_study_notes_v1");
+      const savedTheme = localStorage.getItem("squad_study_theme_v1");
+      const savedAccent = localStorage.getItem("squad-study_accent_v1");
+      const savedSubject = localStorage.getItem("squad_study_subject_v1");
+      const savedChat = localStorage.getItem("squad_study_chat_v1");
+
+      if (savedTasks) setTasks(JSON.parse(savedTasks));
+      if (savedNotes) setNotes(JSON.parse(savedNotes));
+      if (savedTheme) setTheme(savedTheme);
+      if (savedAccent) setAccent(savedAccent);
+      if (savedSubject) setSelectedSubject(savedSubject);
+      if (savedChat) setChatMessages(JSON.parse(savedChat));
+    } catch {
+      // تجاهل أخطاء التخزين أو JSON التالف
+    } finally {
+      setHydrated(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    try {
+      localStorage.setItem("squad_study_tasks_v1", JSON.stringify(tasks));
+      localStorage.setItem("squad_study_notes_v1", JSON.stringify(notes));
+      localStorage.setItem("squad_study_theme_v1", theme);
+      localStorage.setItem("squad_study_accent_v1", accent);
+      localStorage.setItem("squad_study_subject_v1", selectedSubject);
+      localStorage.setItem("squad_study_chat_v1", JSON.stringify(chatMessages));
+    } catch {
+      // تجاهل امتلاء التخزين
+    }
+  }, [hydrated, tasks, notes, theme, accent, selectedSubject, chatMessages]);
 
   useEffect(() => {
     if (!running) return;
@@ -299,3 +337,4 @@ function Avatar({text}:{text:string}){return <span className="tiny-avatar">{text
 function ToolItem({icon,title,desc,onClick}:{icon:React.ReactNode,title:string,desc:string,onClick?:()=>void}){return <button className="tool-item" onClick={onClick}><span className="tool-icon">{icon}</span><span><b>{title}</b><small>{desc}</small></span><ChevronLeft size={16}/></button>}
 function FileRow({icon,name,meta,date}:{icon:string,name:string,meta:string,date:string}){return <div className="file-row"><div className={`file-icon ${icon.toLowerCase()}`}>{icon}</div><div className="file-copy"><b>{name}</b><small>{meta}</small></div><span className="file-date">{date}</span><button className="more-task"><MoreHorizontal size={18}/></button></div>}
 function Modal({title,children,onClose}:{title:string,children:React.ReactNode,onClose:()=>void}){return <div className="modal-backdrop" onMouseDown={onClose}><div className="modal" onMouseDown={e=>e.stopPropagation()}><div className="modal-head"><h3>{title}</h3><button onClick={onClose}><X/></button></div>{children}</div></div>}
+
