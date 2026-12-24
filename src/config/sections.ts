@@ -117,7 +117,7 @@ export const SQUAD_SECTIONS: StudySection[] = [
     titleEn: "Security & Privacy",
     summaryAr: "الصلاحيات، حماية البيانات، مكافحة الغش، وسياسات الخصوصية.",
     route: "/sections/security-privacy",
-    status: "planned",
+    status: "in-progress",
     features: ["الصلاحيات", "حماية البيانات", "مكافحة الغش", "سياسات الخصوصية"],
   },
 ];
