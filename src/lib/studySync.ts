@@ -1,24 +1,5 @@
 ﻿import { supabase } from "./supabase";
 
-const CLIENT_KEY_STORAGE = "squad_study_client_key_v1";
-
-export function getClientKey(): string {
-  if (typeof window === "undefined") return "server";
-  try {
-    let key = localStorage.getItem(CLIENT_KEY_STORAGE);
-    if (!key) {
-      key =
-        typeof crypto !== "undefined" && "randomUUID" in crypto
-          ? crypto.randomUUID()
-          : `client_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
-      localStorage.setItem(CLIENT_KEY_STORAGE, key);
-    }
-    return key;
-  } catch {
-    return "default_client";
-  }
-}
-
 export interface SyncTask {
   id: number | string;
   title: string;
@@ -42,30 +23,41 @@ export interface SyncPrefs {
   selectedSubject: string;
 }
 
+async function getCurrentUserId(): Promise<string | null> {
+  if (!supabase) return null;
+  try {
+    const { data } = await supabase.auth.getSession();
+    return data.session?.user?.id ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export async function pullStudyDataFromSupabase(): Promise<{
   tasks?: SyncTask[];
   notes?: SyncNote[];
   prefs?: SyncPrefs;
 } | null> {
   if (!supabase) return null;
-  const clientKey = getClientKey();
+  const userId = await getCurrentUserId();
+  if (!userId) return null;
 
   try {
     const [tasksRes, notesRes, prefsRes] = await Promise.all([
       supabase
         .from("study_tasks")
         .select("id,title,subject,time_label,priority,done,updated_at")
-        .eq("client_key", clientKey)
+        .eq("user_id", userId)
         .order("updated_at", { ascending: false }),
       supabase
         .from("study_notes")
         .select("id,title,body,color,date_label,updated_at")
-        .eq("client_key", clientKey)
+        .eq("user_id", userId)
         .order("updated_at", { ascending: false }),
       supabase
         .from("study_preferences")
         .select("theme,accent,selected_subject")
-        .eq("client_key", clientKey)
+        .eq("user_id", userId)
         .maybeSingle(),
     ]);
 
@@ -108,12 +100,13 @@ export async function pullStudyDataFromSupabase(): Promise<{
 
 export async function syncTasksToSupabase(tasks: SyncTask[]): Promise<void> {
   if (!supabase) return;
-  const clientKey = getClientKey();
+  const userId = await getCurrentUserId();
+  if (!userId) return;
   const now = new Date().toISOString();
 
   const rows = tasks.map((t) => ({
-    id: String(t.id),
-    client_key: clientKey,
+    id: `${userId}:${t.id}`,
+    user_id: userId,
     title: t.title,
     subject: t.subject,
     time_label: t.time,
@@ -125,18 +118,19 @@ export async function syncTasksToSupabase(tasks: SyncTask[]): Promise<void> {
   try {
     await supabase.from("study_tasks").upsert(rows, { onConflict: "id" });
   } catch {
-    // تجاهل أخطاء الشبكة؛ localStorage يحفظ الحالة محلياً
+    // تجاهل أخطاء الشبكة
   }
 }
 
 export async function syncNotesToSupabase(notes: SyncNote[]): Promise<void> {
   if (!supabase) return;
-  const clientKey = getClientKey();
+  const userId = await getCurrentUserId();
+  if (!userId) return;
   const now = new Date().toISOString();
 
   const rows = notes.map((n) => ({
-    id: String(n.id),
-    client_key: clientKey,
+    id: `${userId}:${n.id}`,
+    user_id: userId,
     title: n.title,
     body: n.body,
     color: n.color,
@@ -153,18 +147,19 @@ export async function syncNotesToSupabase(notes: SyncNote[]): Promise<void> {
 
 export async function syncPrefsToSupabase(prefs: SyncPrefs): Promise<void> {
   if (!supabase) return;
-  const clientKey = getClientKey();
+  const userId = await getCurrentUserId();
+  if (!userId) return;
 
   try {
     await supabase.from("study_preferences").upsert(
       {
-        client_key: clientKey,
+        user_id: userId,
         theme: prefs.theme,
         accent: prefs.accent,
         selected_subject: prefs.selectedSubject,
         updated_at: new Date().toISOString(),
       },
-      { onConflict: "client_key" }
+      { onConflict: "user_id" }
     );
   } catch {
     // تجاهل أخطاء الشبكة

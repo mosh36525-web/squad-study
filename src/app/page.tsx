@@ -13,6 +13,9 @@ import {
 import { useEffect, useMemo, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import { pullStudyDataFromSupabase, syncNotesToSupabase, syncPrefsToSupabase, syncTasksToSupabase } from "../lib/studySync";
+import AuthGate from "../components/AuthGate";
+import { notifyStudent, requestNotificationPermission } from "../lib/notify";
+import { supabase } from "../lib/supabase";
 
 type Task = { id: number; title: string; subject: string; time: string; done: boolean; priority: "عالية"|"متوسطة"|"عادية" };
 type Note = { id: number; title: string; body: string; color: string; date: string };
@@ -68,9 +71,29 @@ export default function HomePage() {
   const [toast, setToast] = useState("");
   const [showAllTasks, setShowAllTasks] = useState(false);
   const [roomJoined, setRoomJoined] = useState(false);
+  const [authChecked, setAuthChecked] = useState(false);
+  const [userEmail, setUserEmail] = useState<string | null>(null);
+  const [prevRunning, setPrevRunning] = useState(false);
 
   const [hydrated, setHydrated] = useState(false);
 
+  useEffect(() => {
+    if (!supabase) {
+      setAuthChecked(true);
+      return;
+    }
+    supabase.auth.getSession().then(({ data }) => {
+      setUserEmail(data.session?.user?.email ?? null);
+      setAuthChecked(true);
+    });
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUserEmail(session?.user?.email ?? null);
+      setAuthChecked(true);
+    });
+    return () => {
+      sub.subscription.unsubscribe();
+    };
+  }, []);
   useEffect(() => {
     try {
       const savedTasks = localStorage.getItem("squad_study_tasks_v1");
@@ -347,6 +370,26 @@ export default function HomePage() {
     </div>
   );
 
+  if (authChecked && supabase && !userEmail) {
+    return (
+      <AuthGate
+        onAuthed={() => {
+          void requestNotificationPermission();
+          void pullStudyDataFromSupabase().then((remote) => {
+            if (!remote) return;
+            if (remote.tasks?.length) setTasks(remote.tasks as Task[]);
+            if (remote.notes?.length) setNotes(remote.notes as Note[]);
+            if (remote.prefs) {
+              if (remote.prefs.theme) setTheme(remote.prefs.theme);
+              if (remote.prefs.accent) setAccent(remote.prefs.accent);
+              if (remote.prefs.selectedSubject) setSelectedSubject(remote.prefs.selectedSubject);
+            }
+          });
+        }}
+      />
+    );
+  }
+
   return (
     <main className={`app-shell theme-${theme} accent-${accent}`}>
       <aside className={`sidebar ${mobileMenu?"mobile-open":""}`}>
@@ -390,6 +433,8 @@ function Avatar({text}:{text:string}){return <span className="tiny-avatar">{text
 function ToolItem({icon,title,desc,onClick}:{icon:React.ReactNode,title:string,desc:string,onClick?:()=>void}){return <button className="tool-item" onClick={onClick}><span className="tool-icon">{icon}</span><span><b>{title}</b><small>{desc}</small></span><ChevronLeft size={16}/></button>}
 function FileRow({icon,name,meta,date}:{icon:string,name:string,meta:string,date:string}){return <div className="file-row"><div className={`file-icon ${icon.toLowerCase()}`}>{icon}</div><div className="file-copy"><b>{name}</b><small>{meta}</small></div><span className="file-date">{date}</span><button className="more-task"><MoreHorizontal size={18}/></button></div>}
 function Modal({title,children,onClose}:{title:string,children:React.ReactNode,onClose:()=>void}){return <div className="modal-backdrop" onMouseDown={onClose}><div className="modal" onMouseDown={e=>e.stopPropagation()}><div className="modal-head"><h3>{title}</h3><button onClick={onClose}><X/></button></div>{children}</div></div>}
+
+
 
 
 
