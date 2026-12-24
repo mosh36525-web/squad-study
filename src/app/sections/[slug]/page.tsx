@@ -6,6 +6,7 @@ import { ExtraStudyToolsPanel } from "@/components/ExtraStudyToolsPanel";
 import { SocialCompetitionPanel } from "@/components/SocialCompetitionPanel";
 import { SquadUniversePanel } from "@/components/SquadUniversePanel";
 import { MobileLocalizationPanel } from "@/components/MobileLocalizationPanel";
+import { AdminModerationPanel } from "@/components/AdminModerationPanel";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { SQUAD_SECTIONS } from "@/config/sections";
@@ -58,6 +59,7 @@ export default function SectionPage({ params }: { params: { slug: string } }) {
       {section.slug === "social-competition" && <SocialCompetitionPanel />}
       {section.slug === "squad-universe" && <SquadUniversePanel />}
       {section.slug === "mobile-localization" && <MobileLocalizationPanel />}
+      {section.slug === "admin-moderation" && <AdminModerationPanel />}
     </main>
   );
 }

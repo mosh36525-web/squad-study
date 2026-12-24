@@ -107,7 +107,7 @@ export const SQUAD_SECTIONS: StudySection[] = [
     titleEn: "Admin & Moderation",
     summaryAr: "إدارة المستخدمين، الغرف، البلاغات، المحتوى، والإحصائيات العامة.",
     route: "/sections/admin-moderation",
-    status: "planned",
+    status: "in-progress",
     features: ["إدارة المستخدمين", "الغرف", "البلاغات", "المحتوى", "الإحصائيات العامة"],
   },
   {
