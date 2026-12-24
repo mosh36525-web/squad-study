@@ -137,11 +137,55 @@ export default function HomePage() {
     setNotes([{ id: Date.now(), title: noteTitle, body: newNote, color: "purple", date: "الآن" }, ...notes]);
     setNoteTitle(""); setNewNote(""); setShowNoteForm(false); setToast("تم حفظ الملاحظة");
   }
-  function sendChat() {
-    if (!chatInput.trim()) return;
+  async function sendChat() {
+    if (!chatInput.trim() || chatLoading) return;
     const q = chatInput.trim();
-    setChatMessages(m => [...m, { from: "user", text: q }, { from: "ai", text: "وصل سؤالك! واجهة المساعد جاهزة للتوصيل بنموذج ذكاء اصطناعي. تقدر تضيف هنا شرحًا خطوة بخطوة، تلخيص ملفات، توليد أسئلة وبطاقات مراجعة." }]);
+    const nextMessages = [...chatMessages, { from: "user", text: q }];
+    setChatMessages(nextMessages);
     setChatInput("");
+    setChatLoading(true);
+
+    try {
+      const res = await fetch("/api/ai", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          prompt: q,
+          subject: selectedSubject,
+          messages: nextMessages.slice(-8),
+        }),
+      });
+
+      const data = await res.json().catch(() => ({}));
+      const reply =
+        data?.reply ||
+        data?.answer ||
+        data?.text ||
+        data?.message ||
+        (typeof data?.data === "string" ? data.data : "");
+
+      if (res.ok && reply) {
+        setChatMessages(m => [...m, { from: "ai", text: String(reply) }]);
+      } else {
+        setChatMessages(m => [
+          ...m,
+          {
+            from: "ai",
+            text: `تعذّر الوصول لخدمة الذكاء الاصطناعي حالياً بخصوص (${selectedSubject}). جرّب تقسيم سؤالك لنقاط أو راجع ملاحظاتك في "مكتبتي".`,
+          },
+        ]);
+      }
+    } catch {
+      setChatMessages(m => [
+        ...m,
+        {
+          from: "ai",
+          text: `مفيش اتصال بالخادم حالياً — تم حفظ سؤالك في السجل. جرّب تاني بعد التأكد من إعدادات /api/ai.`,
+        },
+      ]);
+    } finally {
+      setChatLoading(false);
+    }
   }
   function changeTimer(mins: number) { setRunning(false); setFocusMinutes(mins); setSecondsLeft(mins * 60); }
 
@@ -338,5 +382,6 @@ function Avatar({text}:{text:string}){return <span className="tiny-avatar">{text
 function ToolItem({icon,title,desc,onClick}:{icon:React.ReactNode,title:string,desc:string,onClick?:()=>void}){return <button className="tool-item" onClick={onClick}><span className="tool-icon">{icon}</span><span><b>{title}</b><small>{desc}</small></span><ChevronLeft size={16}/></button>}
 function FileRow({icon,name,meta,date}:{icon:string,name:string,meta:string,date:string}){return <div className="file-row"><div className={`file-icon ${icon.toLowerCase()}`}>{icon}</div><div className="file-copy"><b>{name}</b><small>{meta}</small></div><span className="file-date">{date}</span><button className="more-task"><MoreHorizontal size={18}/></button></div>}
 function Modal({title,children,onClose}:{title:string,children:React.ReactNode,onClose:()=>void}){return <div className="modal-backdrop" onMouseDown={onClose}><div className="modal" onMouseDown={e=>e.stopPropagation()}><div className="modal-head"><h3>{title}</h3><button onClick={onClose}><X/></button></div>{children}</div></div>}
+
 
 
