@@ -27,7 +27,7 @@ export const SQUAD_SECTIONS: StudySection[] = [
     titleEn: "AI Study Lab",
     summaryAr: "المدرس الذكي، تحليل PDF، إنشاء الكورسات، الملخصات، الاختبارات، الفلاش كارد، والخرائط الذهنية.",
     route: "/sections/ai-lab",
-    status: "planned",
+    status: "in-progress",
     features: ["المدرس الذكي", "تحليل PDF", "إنشاء الكورسات", "الملخصات", "الاختبارات", "الفلاش كارد", "الخرائط الذهنية"],
   },
   {

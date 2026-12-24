@@ -1,4 +1,6 @@
 import { SquadVoiceRoom } from "@/components/SquadVoiceRoom";
+import { AiLabPanel } from "@/components/AiLabPanel";
+import { NotificationsOfflinePanel } from "@/components/NotificationsOfflinePanel";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { SQUAD_SECTIONS } from "@/config/sections";
@@ -44,6 +46,8 @@ export default function SectionPage({ params }: { params: { slug: string } }) {
         ))}
       </div>
       {section.slug === "squad-multiplayer" && <SquadVoiceRoom />}
+      {section.slug === "ai-lab" && <AiLabPanel />}
+      {section.slug === "notifications-offline" && <NotificationsOfflinePanel />}
     </main>
   );
 }
