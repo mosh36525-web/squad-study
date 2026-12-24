@@ -26,7 +26,7 @@ export function DashboardShell({
   const filteredSections = SQUAD_SECTIONS.filter((sec) => {
     const q = query.trim().toLowerCase();
     if (!q) return true;
-    return sec.title.toLowerCase().includes(q) || sec.slug.toLowerCase().includes(q);
+    return sec.titleAr.toLowerCase().includes(q) || sec.slug.toLowerCase().includes(q);
   });
 
   return (
@@ -77,7 +77,7 @@ export function DashboardShell({
                         : "text-slate-300 hover:bg-white/5"
                     }`}
                   >
-                    <span className="truncate">{sec.title}</span>
+                    <span className="truncate">{sec.titleAr}</span>
                   </Link>
                 );
               })}
