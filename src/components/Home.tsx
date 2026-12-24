@@ -627,7 +627,7 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
                   </div>
                 )}
               </Card>
-              <Card title={T('quests')} icon="👥" id="quests">
+              <Card title={T('quests')} icon="🎯" id="quests">
                 <div className="space-y-2.5">
                   {quests.map((q) => (
                     <div key={q.id} className="rounded-xl bg-white/5 p-2.5 text-sm">
@@ -637,7 +637,7 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
                   ))}
                 </div>
               </Card>
-              <Card title={T('stats')} icon="👥" id="stats" className="md:col-span-2 xl:col-span-1">
+              <Card title={T('stats')} icon="📊" id="stats" className="md:col-span-2 xl:col-span-1">
                 <div className="mb-3 flex h-24 items-end gap-1.5">
                   {week.map((m, i) => (
                     <div key={i} className="flex flex-1 flex-col items-center gap-1">
