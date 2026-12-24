@@ -57,7 +57,7 @@ export const SQUAD_SECTIONS: StudySection[] = [
     titleEn: "Squad Universe",
     summaryAr: "الشخصيات، الغرف الشخصية، العالم الافتراضي، التخصيص، والمتجر والمكافآت.",
     route: "/sections/squad-universe",
-    status: "planned",
+    status: "in-progress",
     features: ["الشخصيات", "الغرف الشخصية", "العالم الافتراضي", "التخصيص", "المتجر والمكافآت"],
   },
   {

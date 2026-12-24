@@ -4,6 +4,7 @@ import { NotificationsOfflinePanel } from "@/components/NotificationsOfflinePane
 import { AnalyticsGrowthPanel } from "@/components/AnalyticsGrowthPanel";
 import { ExtraStudyToolsPanel } from "@/components/ExtraStudyToolsPanel";
 import { SocialCompetitionPanel } from "@/components/SocialCompetitionPanel";
+import { SquadUniversePanel } from "@/components/SquadUniversePanel";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { SQUAD_SECTIONS } from "@/config/sections";
@@ -54,6 +55,7 @@ export default function SectionPage({ params }: { params: { slug: string } }) {
       {section.slug === "analytics-growth" && <AnalyticsGrowthPanel />}
       {section.slug === "extra-study-tools" && <ExtraStudyToolsPanel />}
       {section.slug === "social-competition" && <SocialCompetitionPanel />}
+      {section.slug === "squad-universe" && <SquadUniversePanel />}
     </main>
   );
 }
