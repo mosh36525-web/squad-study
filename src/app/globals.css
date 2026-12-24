@@ -1,3 +1,9 @@
+:root {
+  --ss-navy-deep: #070b1a;
+  --ss-navy-card: #0e152b;
+  --ss-teal: #00e5c3;
+  --ss-violet: #7c5cff;
+}
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
