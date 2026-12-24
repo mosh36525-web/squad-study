@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import ReactMarkdown from "react-markdown";
+import { pullStudyDataFromSupabase, syncNotesToSupabase, syncPrefsToSupabase, syncTasksToSupabase } from "../lib/studySync";
 
 type Task = { id: number; title: string; subject: string; time: string; done: boolean; priority: "عالية"|"متوسطة"|"عادية" };
 type Note = { id: number; title: string; body: string; color: string; date: string };
@@ -389,6 +390,7 @@ function Avatar({text}:{text:string}){return <span className="tiny-avatar">{text
 function ToolItem({icon,title,desc,onClick}:{icon:React.ReactNode,title:string,desc:string,onClick?:()=>void}){return <button className="tool-item" onClick={onClick}><span className="tool-icon">{icon}</span><span><b>{title}</b><small>{desc}</small></span><ChevronLeft size={16}/></button>}
 function FileRow({icon,name,meta,date}:{icon:string,name:string,meta:string,date:string}){return <div className="file-row"><div className={`file-icon ${icon.toLowerCase()}`}>{icon}</div><div className="file-copy"><b>{name}</b><small>{meta}</small></div><span className="file-date">{date}</span><button className="more-task"><MoreHorizontal size={18}/></button></div>}
 function Modal({title,children,onClose}:{title:string,children:React.ReactNode,onClose:()=>void}){return <div className="modal-backdrop" onMouseDown={onClose}><div className="modal" onMouseDown={e=>e.stopPropagation()}><div className="modal-head"><h3>{title}</h3><button onClick={onClose}><X/></button></div>{children}</div></div>}
+
 
 
 
