@@ -445,7 +445,7 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
 
   const roomIdle = !room.timer;
   const timerCard = (
-    <Card title={T('focus')} icon="👥"⏱️" id="timer" className={zen ? 'mx-auto w-full max-w-xl' : 'h-full'}
+    <Card title={T('focus')} icon="⏱️" id="timer" className={zen ? 'mx-auto w-full max-w-xl' : 'h-full'}
       right={zen ? <button className="btn-ghost" onClick={() => setZen(false)}>✕ {T('zen')}</button> : undefined}>
       <div className="mb-5 flex rounded-xl bg-white/5 p-1">
         {(['stopwatch', 'pomodoro', 'room'] as const).map((k) => (
@@ -535,7 +535,7 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
 
   const everyone = [{ id: profile.code, name: `${profile.name} (you)`, avatar: profile.avatar, status: room.status, hand: room.hand, voice: room.voice }, ...peers];
   const liveCard = (
-    <Card title="الشلة المباشرة" icon="👥"🎙️" className="h-full" right={<span className="chip">{room.link === 'cloud' ? '🟢 Live' : '🟡 Local'}</span>}>
+    <Card title="الشلة المباشرة" icon="🎙️" className="h-full" right={<span className="chip">{room.link === 'cloud' ? '🟢 Live' : '🟡 Local'}</span>}>
       <ul className="mb-3 max-h-64 space-y-2 overflow-y-auto">
         {everyone.map((p) => (
           <li key={p.id} className="flex items-center gap-3 rounded-xl bg-white/[.04] p-2">
@@ -606,7 +606,7 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
               <div className="order-2 lg:col-span-5">{liveCard}</div>
             </div>
             <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-              <Card title={T('squad')} icon="👥"??" id="squad">
+              <Card title={T('squad')} icon="👥" id="squad">
                 {!profile.squadId ? (
                   <div className="space-y-2">
                     <div className="flex gap-2"><input className="input" value={sqName} onChange={(e) => setSqName(e.target.value)} placeholder="New squad name" /><button className="btn-jade" onClick={() => void doCreateSquad()}>{T('create')}</button></div>
@@ -627,7 +627,7 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
                   </div>
                 )}
               </Card>
-              <Card title={T('quests')} icon="👥"??" id="quests">
+              <Card title={T('quests')} icon="👥" id="quests">
                 <div className="space-y-2.5">
                   {quests.map((q) => (
                     <div key={q.id} className="rounded-xl bg-white/5 p-2.5 text-sm">
@@ -637,7 +637,7 @@ export default function Home({ profile, setProfile, lang, setLang, onSignOut }: 
                   ))}
                 </div>
               </Card>
-              <Card title={T('stats')} icon="👥"??" id="stats" className="md:col-span-2 xl:col-span-1">
+              <Card title={T('stats')} icon="👥" id="stats" className="md:col-span-2 xl:col-span-1">
                 <div className="mb-3 flex h-24 items-end gap-1.5">
                   {week.map((m, i) => (
                     <div key={i} className="flex flex-1 flex-col items-center gap-1">
