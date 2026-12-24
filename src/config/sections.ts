@@ -77,7 +77,7 @@ export const SQUAD_SECTIONS: StudySection[] = [
     titleEn: "Extra Study Tools",
     summaryAr: "الملاحظات، مكتبة الملفات، أصوات التركيز، وضع المذاكرة للمتصفح، والشهادات.",
     route: "/sections/extra-study-tools",
-    status: "planned",
+    status: "in-progress",
     features: ["الملاحظات", "مكتبة الملفات", "أصوات التركيز", "وضع المذاكرة للمتصفح", "الشهادات"],
   },
   {
