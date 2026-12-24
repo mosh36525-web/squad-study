@@ -11,6 +11,7 @@ import {
   CalendarCheck, CircleDot, NotebookPen, ChevronUp, LogOut, Maximize2
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import ReactMarkdown from "react-markdown";
 
 type Task = { id: number; title: string; subject: string; time: string; done: boolean; priority: "عالية"|"متوسطة"|"عادية" };
 type Note = { id: number; title: string; body: string; color: string; date: string };
@@ -187,6 +188,12 @@ export default function HomePage() {
       setChatLoading(false);
     }
   }
+  function clearChat() {
+    const welcome = [{ from: "ai", text: "أهلًا! أنا مساعدك الدراسي ✨\nاسألني عن أي موضوع، أو اطلب مني أرتب لك خطة مذاكرة." }];
+    setChatMessages(welcome);
+    try { localStorage.setItem("squad_study_chat_v1", JSON.stringify(welcome)); } catch {}
+    setToast("تم مسح المحادثة");
+  }
   function changeTimer(mins: number) { setRunning(false); setFocusMinutes(mins); setSecondsLeft(mins * 60); }
 
   const renderHome = () => (
@@ -320,7 +327,7 @@ export default function HomePage() {
 
   const renderAssistant = () => (
     <div className="page-stack"><div className="page-intro"><div><div className="eyebrow">رفيقك في رحلة المذاكرة</div><h1>مساعد الدراسة <span className="gradient-text">✦</span></h1><p>اسأل، افهم، لخّص، وراجع بطريقة تناسبك.</p></div></div>
-      <div className="assistant-layout"><div className="panel chat-panel"><div className="chat-head"><div className="ai-avatar"><Sparkles/></div><div><b>Squad AI</b><small><span className="live-dot"/> مساعدك الدراسي</small></div><span className="beta-tag">نسخة تجريبية</span></div><div className="chat-body">{chatMessages.map((m,i)=><div className={`chat-message ${m.from}`} key={i}>{m.from==="ai"&&<div className="chat-mini-avatar"><Sparkles size={14}/></div>}<div>{m.text}</div></div>)}</div><div className="chat-input"><button className="attach-btn" title="إرفاق ملف" onClick={()=>setToast("إرفاق الملفات يحتاج تفعيل التخزين") }><Paperclip/></button><input value={chatInput} onChange={e=>setChatInput(e.target.value)} onKeyDown={e=>e.key==="Enter"&&sendChat()} placeholder="اكتب سؤالك هنا..."/><button className="send-btn" onClick={sendChat} disabled={chatLoading}><Send size={17}/></button></div><small className="chat-disclaimer">المحادثة الحالية تجريبية. اربط مزود ذكاء اصطناعي لتفعيل الإجابات الفعلية.</small></div>
+      <div className="assistant-layout"><div className="panel chat-panel"><div className="chat-head"><div className="ai-avatar"><Sparkles/></div><div><b>Squad AI</b><small><span className="live-dot"/> مساعدك الدراسي</small></div><button className="beta-tag" onClick={clearChat} title="مسح المحادثة" style={{ cursor: "pointer", border: "none" }}>مسح المحادثة</button></div><div className="chat-body">{chatMessages.map((m,i)=><div className={`chat-message ${m.from}`} key={i}>{m.from==="ai"&&<div className="chat-mini-avatar"><Sparkles size={14}/></div>}<div>{m.from === "ai" ? <ReactMarkdown>{m.text}</ReactMarkdown> : m.text}</div></div>)}</div><div className="chat-input"><button className="attach-btn" title="إرفاق ملف" onClick={()=>setToast("إرفاق الملفات يحتاج تفعيل التخزين") }><Paperclip/></button><input value={chatInput} onChange={e=>setChatInput(e.target.value)} onKeyDown={e=>e.key==="Enter"&&sendChat()} placeholder="اكتب سؤالك هنا..."/><button className="send-btn" onClick={sendChat} disabled={chatLoading}><Send size={17}/></button></div><small className="chat-disclaimer">المحادثة الحالية تجريبية. اربط مزود ذكاء اصطناعي لتفعيل الإجابات الفعلية.</small></div>
       <div className="assistant-side"><div className="panel"><h3>تقدر تطلب مني</h3><div className="prompt-list">{["اشرح لي درس بطريقة بسيطة","لخّص ملف المحاضرة","اعمل لي أسئلة على الدرس","حوّل الملخص لبطاقات مراجعة","رتّب لي خطة مذاكرة","ساعدني أفهم مسألة"].map((x,i)=><button key={i} onClick={()=>setChatInput(x)}><Sparkles size={15}/>{x}<ChevronLeft size={15}/></button>)}</div></div><div className="panel"><h3>أدوات ذكية</h3><div className="ai-tools"><ToolItem icon={<Brain/>} title="شرح وتبسيط" desc="افهم الفكرة خطوة بخطوة"/><ToolItem icon={<FileText/>} title="تلخيص الملفات" desc="استخرج أهم المعلومات"/><ToolItem icon={<BookMarked/>} title="بطاقات ذكية" desc="راجع بطريقة متباعدة"/></div></div></div></div>
     </div>
   );
@@ -382,6 +389,7 @@ function Avatar({text}:{text:string}){return <span className="tiny-avatar">{text
 function ToolItem({icon,title,desc,onClick}:{icon:React.ReactNode,title:string,desc:string,onClick?:()=>void}){return <button className="tool-item" onClick={onClick}><span className="tool-icon">{icon}</span><span><b>{title}</b><small>{desc}</small></span><ChevronLeft size={16}/></button>}
 function FileRow({icon,name,meta,date}:{icon:string,name:string,meta:string,date:string}){return <div className="file-row"><div className={`file-icon ${icon.toLowerCase()}`}>{icon}</div><div className="file-copy"><b>{name}</b><small>{meta}</small></div><span className="file-date">{date}</span><button className="more-task"><MoreHorizontal size={18}/></button></div>}
 function Modal({title,children,onClose}:{title:string,children:React.ReactNode,onClose:()=>void}){return <div className="modal-backdrop" onMouseDown={onClose}><div className="modal" onMouseDown={e=>e.stopPropagation()}><div className="modal-head"><h3>{title}</h3><button onClick={onClose}><X/></button></div>{children}</div></div>}
+
 
 
 
