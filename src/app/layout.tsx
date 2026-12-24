@@ -1,31 +1,11 @@
-﻿import type { Metadata, Viewport } from 'next';
-import './globals.css';
-import { PushAutoPrompt } from '@/components/PushAutoPrompt';
+import type { Metadata } from "next";
+import "./globals.css";
 
 export const metadata: Metadata = {
-  title: 'Squad Study',
-  description: 'Co-op study rooms, synced timers, squads and an AI study companion.',
-  manifest: '/manifest.webmanifest',
-  icons: {
-    icon: '/icon.png?v=2',
-    shortcut: '/icon.png?v=2',
-    apple: '/icon.png?v=2',
-  },
-  appleWebApp: {
-    capable: true,
-    statusBarStyle: 'black-translucent',
-    title: 'Squad Study',
-  },
+  title: "Squad Study — مساحتك للمذاكرة",
+  description: "مساحة مذاكرة شخصية وجماعية تساعدك تركز وتنجز.",
 };
-export const viewport: Viewport = { themeColor: '#070B14', width: 'device-width', initialScale: 1 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
-  return (
-    <html lang="ar" dir="rtl">
-      <body>
-        {children}
-        <PushAutoPrompt lang="ar" />
-      </body>
-    </html>
-  );
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  return <html lang="ar" dir="rtl"><body>{children}</body></html>;
 }
